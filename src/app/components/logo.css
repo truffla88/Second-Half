@@ -1,0 +1,35 @@
+.sh-logo {
+  --logo-chip-fill: #2563eb;
+  --logo-chip-stroke: transparent;
+  --logo-top-fill: #ffffff;
+  --logo-top-stroke: transparent;
+  --logo-bottom-fill: #1e3a8a;
+  --logo-bottom-stroke: transparent;
+  --logo-overlap: #bfdbfe;
+  --logo-word: #0b0d10;
+}
+
+@media (prefers-color-scheme: dark) {
+  .sh-logo:not([data-logo-theme="light"]) {
+    --logo-chip-fill: #1a1e25;
+    --logo-chip-stroke: #3b82f6;
+    --logo-top-fill: transparent;
+    --logo-top-stroke: #e5e7eb;
+    --logo-bottom-fill: transparent;
+    --logo-bottom-stroke: #60a5fa;
+    --logo-overlap: #3b82f6;
+    --logo-word: #ffffff;
+  }
+}
+
+.sh-logo[data-logo-theme="dark"],
+.dark .sh-logo:not([data-logo-theme="light"]) {
+  --logo-chip-fill: #1a1e25;
+  --logo-chip-stroke: #3b82f6;
+  --logo-top-fill: transparent;
+  --logo-top-stroke: #e5e7eb;
+  --logo-bottom-fill: transparent;
+  --logo-bottom-stroke: #60a5fa;
+  --logo-overlap: #3b82f6;
+  --logo-word: #ffffff;
+}

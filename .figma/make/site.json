@@ -1,0 +1,11 @@
+{
+  "title": "SecondHalf",
+  "description": "Connects student-athletes with experienced mentors for guidance on mental health, career paths, and life after sports, fostering personal growth and support.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}
