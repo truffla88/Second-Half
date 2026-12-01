@@ -2,11 +2,11 @@
 
 :root {
   color-scheme: light;
-  --brand-navy: #0b1730;
-  --brand-navy-raised: #12234a;
-  --brand-line: #1f3460;
-  --brand-navy-alt: #0d1b38;
-  --brand-navy-deep: #08112a;
+  --brand-navy: #ffffff;
+  --brand-navy-raised: #f1f3f6;
+  --brand-line: #e3e6eb;
+  --brand-navy-alt: #f7f8fa;
+  --brand-navy-deep: #f1f3f6;
   --font-size: 16px;
   --background: #f7f8fa;
   --foreground: #0b0d10;
@@ -54,12 +54,12 @@
 
 .dark {
   color-scheme: dark;
-  --brand-navy: #050505;
+  --brand-navy: #000000;
   --brand-navy-raised: #111111;
   --brand-line: #262626;
-  --brand-navy-alt: #0a0a0a;
+  --brand-navy-alt: #080808;
   --brand-navy-deep: #000000;
-  --background: #050505;
+  --background: #000000;
   --foreground: #ffffff;
   --card: #0f0f0f;
   --card-raised: #171717;

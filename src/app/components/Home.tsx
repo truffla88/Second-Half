@@ -37,7 +37,7 @@ const STEPS = [
 /** Section heading in the brand style: Anton, white with a blue ending. */
 function Headline({ white, blue, className = "" }: { white: string; blue: string; className?: string }) {
   return (
-    <h2 className={`font-display uppercase leading-[0.95] tracking-wide text-white ${className}`}>
+    <h2 className={`font-display uppercase leading-[0.95] tracking-wide text-foreground ${className}`}>
       {white} <span className="text-brand-blue">{blue}</span>
     </h2>
   );
@@ -49,7 +49,7 @@ function Eyebrow({ children }: { children: ReactNode }) {
 
 export function Home() {
   return (
-    <div className="bg-brand-navy text-white">
+    <div className="bg-brand-navy text-foreground">
       {/* Hero */}
       <section className="relative overflow-hidden px-4 pt-16 pb-20 md:pt-24 md:pb-28">
         {/* Soft blue glow + diagonal stripes, echoing the logo */}
@@ -64,7 +64,7 @@ export function Home() {
               <br />
               <span className="text-brand-blue">the game.</span>
             </h1>
-            <p className="mt-6 max-w-xl text-lg leading-relaxed text-slate-300 md:text-xl">
+            <p className="mt-6 max-w-xl text-lg leading-relaxed text-muted md:text-xl">
               Second Half matches student-athletes with alumni mentors who played too, for mental health, careers,
               and life after sports.
             </p>
@@ -77,7 +77,7 @@ export function Home() {
               </Link>
               <Link
                 to="/cards"
-                className="inline-flex items-center justify-center rounded-xl border border-brand-line px-6 py-3.5 font-label font-extrabold text-white transition-colors hover:border-brand-blue hover:bg-brand-navy-raised"
+                className="inline-flex items-center justify-center rounded-xl border border-brand-line px-6 py-3.5 font-label font-extrabold text-foreground transition-colors hover:border-brand-blue hover:bg-brand-navy-raised"
               >
                 See the player cards
               </Link>
@@ -109,7 +109,7 @@ export function Home() {
         <div className="mx-auto max-w-7xl">
           <Eyebrow>Why Second Half</Eyebrow>
           <Headline white="Made by athletes," blue="for athletes." className="mt-3 text-5xl md:text-6xl" />
-          <p className="mt-5 max-w-2xl text-lg text-slate-300">
+          <p className="mt-5 max-w-2xl text-lg text-muted">
             Student-athletes carry a schedule most people never see. Our mentors already know it.
           </p>
 
@@ -123,7 +123,7 @@ export function Home() {
                   <Icon className="h-6 w-6" />
                 </span>
                 <h3 className="mt-6 font-display text-3xl uppercase tracking-wide">{title}</h3>
-                <p className="mt-2 leading-relaxed text-slate-300">{body}</p>
+                <p className="mt-2 leading-relaxed text-muted">{body}</p>
               </div>
             ))}
           </div>
@@ -141,7 +141,7 @@ export function Home() {
               <li key={step.title} className="border-t-2 border-brand-blue pt-6">
                 <span className="font-display text-6xl leading-none text-brand-blue/40">0{i + 1}</span>
                 <h3 className="mt-3 font-display text-3xl uppercase tracking-wide">{step.title}</h3>
-                <p className="mt-2 leading-relaxed text-slate-300">{step.body}</p>
+                <p className="mt-2 leading-relaxed text-muted">{step.body}</p>
               </li>
             ))}
           </ol>
@@ -152,17 +152,17 @@ export function Home() {
       <section
         className="bg-cover bg-center px-4 py-24 text-center"
         style={{
-          backgroundImage: `linear-gradient(rgba(11, 23, 48, 0.86), rgba(11, 23, 48, 0.86)), url(${ctaAthlete})`,
+          backgroundImage: `linear-gradient(color-mix(in srgb, var(--brand-navy) 88%, transparent), color-mix(in srgb, var(--brand-navy) 88%, transparent)), url(${ctaAthlete})`,
         }}
       >
         <div className="mx-auto max-w-4xl">
           <Headline white="Ready for your" blue="second half?" className="text-5xl md:text-7xl" />
-          <p className="mx-auto mt-5 max-w-2xl text-lg text-slate-300 md:text-xl">
+          <p className="mx-auto mt-5 max-w-2xl text-lg text-muted md:text-xl">
             Connect with former athletes who already made the jump from sports to a career.
           </p>
           <Link
             to="/signup"
-            className="mt-9 inline-flex items-center gap-2 rounded-xl bg-white px-7 py-3.5 font-label font-extrabold text-brand-navy transition-transform hover:-translate-y-0.5"
+            className="mt-9 inline-flex items-center gap-2 rounded-xl bg-foreground px-7 py-3.5 font-label font-extrabold text-background transition-transform hover:-translate-y-0.5"
           >
             Get started <ArrowRight className="h-5 w-5" />
           </Link>
