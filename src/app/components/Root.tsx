@@ -157,7 +157,7 @@ export function Root() {
       </main>
 
       {/* Footer */}
-      <footer className="bg-[#08112a] text-white py-12 border-t border-brand-line">
+      <footer className="bg-[var(--brand-navy-deep)] text-white py-12 border-t border-brand-line">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             <div>

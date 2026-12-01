@@ -2,6 +2,11 @@
 
 :root {
   color-scheme: light;
+  --brand-navy: #0b1730;
+  --brand-navy-raised: #12234a;
+  --brand-line: #1f3460;
+  --brand-navy-alt: #0d1b38;
+  --brand-navy-deep: #08112a;
   --font-size: 16px;
   --background: #f7f8fa;
   --foreground: #0b0d10;
@@ -49,10 +54,15 @@
 
 .dark {
   color-scheme: dark;
-  --background: #0b0d10;
+  --brand-navy: #050505;
+  --brand-navy-raised: #111111;
+  --brand-line: #262626;
+  --brand-navy-alt: #0a0a0a;
+  --brand-navy-deep: #000000;
+  --background: #050505;
   --foreground: #ffffff;
-  --card: #14171c;
-  --card-raised: #1a1e25;
+  --card: #0f0f0f;
+  --card-raised: #171717;
   --card-foreground: var(--foreground);
   --popover: var(--card);
   --popover-foreground: var(--foreground);
@@ -62,13 +72,13 @@
   --success: #22c55e;
   --secondary: var(--card-raised);
   --secondary-foreground: var(--foreground);
-  --muted: #9aa3b2;
+  --muted: #a3a3a3;
   --muted-foreground: var(--muted);
   --accent: var(--card-raised);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.396 0.141 25.723);
   --destructive-foreground: oklch(0.637 0.237 25.331);
-  --border: #242932;
+  --border: #262626;
   --input: var(--border);
   --input-background: var(--card-raised);
   --ring: var(--primary);
@@ -95,9 +105,9 @@
   /* Brand: Anton headlines, deep navy, Second Half blue */
   --font-display: "Anton", "Impact", system-ui, sans-serif;
   --font-label: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
-  --color-brand-navy: #0b1730;
-  --color-brand-navy-raised: #12234a;
-  --color-brand-line: #1f3460;
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-navy-raised: var(--brand-navy-raised);
+  --color-brand-line: var(--brand-line);
   --color-brand-blue: #36a3dc;
   --color-background: var(--background);
   --color-foreground: var(--foreground);

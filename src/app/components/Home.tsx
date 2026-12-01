@@ -105,7 +105,7 @@ export function Home() {
       </section>
 
       {/* Why */}
-      <section className="border-t border-brand-line bg-[#0d1b38] px-4 py-20 md:py-24">
+      <section className="border-t border-brand-line bg-[var(--brand-navy-alt)] px-4 py-20 md:py-24">
         <div className="mx-auto max-w-7xl">
           <Eyebrow>Why Second Half</Eyebrow>
           <Headline white="Made by athletes," blue="for athletes." className="mt-3 text-5xl md:text-6xl" />

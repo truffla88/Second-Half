@@ -190,7 +190,7 @@ export function ProfileSettings({ open, onClose, isOnline, onOnlineStatusChange 
                       <span
                         className={`h-8 rounded-md border ${
                           option.value === "dark"
-                            ? "border-[#242932] bg-[#0B0D10]"
+                            ? "border-[#262626] bg-[#050505]"
                             : option.value === "light"
                               ? "border-[#E3E6EB] bg-[#F7F8FA]"
                               : "border-border bg-[linear-gradient(90deg,#F7F8FA_50%,#0B0D10_50%)]"

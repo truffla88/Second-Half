@@ -137,9 +137,6 @@ export function Cards() {
                 />
               </section>
 
-              <p className="mt-16 text-xs text-muted">
-                Below: sample cards of made-up people, used for demos at events.
-              </p>
             </>
           ) : (
             <>
@@ -254,7 +251,8 @@ export function Cards() {
             </>
           )}
 
-          {/* All cards */}
+          {/* Sample roster: only for visitors who aren't signed in */}
+          {live.status !== "ready" && (
           <section className="mt-16" aria-labelledby="all-cards">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
@@ -297,6 +295,7 @@ export function Cards() {
               ))}
             </div>
           </section>
+          )}
         </main>
       </div>
 
