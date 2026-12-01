@@ -66,9 +66,13 @@ export function ProfileCard({
         <div className="flex flex-col md:flex-row">
           {/* Photo */}
           <div className={`relative md:w-48 h-64 md:h-auto bg-gradient-to-br flex-shrink-0 ${theme.photo}`}>
-            <div className="absolute inset-0 flex items-center justify-center">
-              <span className="text-primary-foreground text-6xl font-bold">{profile.name.charAt(0)}</span>
-            </div>
+            {profile.photo ? (
+              <img src={profile.photo} alt={profile.name} className="absolute inset-0 h-full w-full object-cover" />
+            ) : (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <span className="text-primary-foreground text-6xl font-bold">{profile.name.charAt(0)}</span>
+              </div>
+            )}
             {showMatchScore && !!profile.matchScore && profile.matchScore > 0 && (
               <div className="absolute top-3 right-3">
                 <Badge variant="outline" className="border-primary text-primary bg-card/90">

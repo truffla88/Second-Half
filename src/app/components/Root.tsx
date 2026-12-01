@@ -34,12 +34,12 @@ export function Root() {
   return (
     <div className="min-h-screen flex flex-col bg-brand-navy">
       {/* Navigation */}
-      <nav className="bg-brand-navy/95 backdrop-blur border-b border-brand-line sticky top-0 z-50">
+      <nav className="dark bg-black text-foreground backdrop-blur border-b border-brand-line sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between h-16 items-center">
             <div className="flex items-center">
               <Link to="/" className="flex items-center space-x-3">
-                <Logo size={40} />
+                <Logo size={40} theme="dark" />
               </Link>
             </div>
 

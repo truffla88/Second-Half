@@ -66,10 +66,10 @@ export function Cards() {
 
       {/* ---- Screen view ---- */}
       <div className="print:hidden">
-        <header className="border-b border-border bg-card">
+        <header className="dark border-b border-border bg-black">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
             <Link to="/" className="flex items-center">
-              <Logo size={36} />
+              <Logo size={36} theme="dark" />
             </Link>
             <div className="flex items-center gap-2">
               <button

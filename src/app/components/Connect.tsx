@@ -11,6 +11,7 @@ import { Badge } from "./ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { ProfileCard } from "./connect/ProfileCard";
+import { SAMPLE_PROFILES, filterSampleProfiles, isSampleId } from "./connect/sampleProfiles";
 import {
   EXPERTISE_OPTIONS, PEER_GOAL_OPTIONS, SPORT_OPTIONS,
   type Circle, type Notification, type UserProfile, type ViewMode,
@@ -103,6 +104,11 @@ export function Connect() {
   // ---- Actions ------------------------------------------------------------
 
   const handleConnect = async (targetUserId: string) => {
+    if (isSampleId(targetUserId)) {
+      setConnectedUsers((prev) => [...prev, targetUserId]);
+      toast.success("Connection request sent! (Sample profile, nothing was sent.)");
+      return;
+    }
     try {
       const session = await getSession();
       if (!session) return;
@@ -124,6 +130,12 @@ export function Connect() {
   };
 
   const handleSave = async (targetUserId: string) => {
+    if (isSampleId(targetUserId)) {
+      const wasSaved = savedUsers.includes(targetUserId);
+      setSavedUsers((prev) => (wasSaved ? prev.filter((id) => id !== targetUserId) : [...prev, targetUserId]));
+      toast.success(wasSaved ? "Removed from saved" : "Saved for later!");
+      return;
+    }
     try {
       const session = await getSession();
       if (!session) return;
@@ -198,6 +210,12 @@ export function Connect() {
   const isMentors = viewMode === "mentors";
   const secondFilterOptions = isMentors ? EXPERTISE_OPTIONS : PEER_GOAL_OPTIONS;
 
+  // Real members first, then the hardcoded sample people (until there are more real members).
+  const sampleResults = filterSampleProfiles(viewMode, searchTerm, filterSport, filterExpertise);
+  const allResults = [...searchResults, ...sampleResults];
+  const sampleSuggestions = isMentors ? SAMPLE_PROFILES.filter((p) => p.userType === "Alumni mentor").slice(0, 3) : [];
+  const topSuggestions = suggestions.length > 0 ? suggestions.slice(0, 3) : sampleSuggestions;
+
   return (
     <div className="min-h-screen bg-background py-8 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -254,7 +272,7 @@ export function Connect() {
         </Card>
 
         {/* Top recommendations (mentors) */}
-        {isMentors && suggestions.length > 0 && (
+        {isMentors && topSuggestions.length > 0 && (
           <section className="space-y-4">
             <SectionHeader
               icon={<Sparkles className="w-6 h-6 text-primary" />}
@@ -262,7 +280,7 @@ export function Connect() {
               title="Top Recommendations for You"
               subtitle="Based on your sport, major, goals, and experience level"
             />
-            <div className="space-y-4">{suggestions.slice(0, 3).map((p) => renderProfile(p, true))}</div>
+            <div className="space-y-4">{topSuggestions.map((p) => renderProfile(p, true))}</div>
           </section>
         )}
 
@@ -353,7 +371,7 @@ export function Connect() {
           </Card>
 
           <div className="space-y-4">
-            {searchResults.length === 0 ? (
+            {allResults.length === 0 ? (
               <Card className="bg-card border-border">
                 <CardContent className="py-12 text-center">
                   <Users className="w-12 h-12 text-muted mx-auto mb-4" />
@@ -362,7 +380,7 @@ export function Connect() {
                 </CardContent>
               </Card>
             ) : (
-              searchResults.map((p) => renderProfile(p))
+              allResults.map((p) => renderProfile(p))
             )}
           </div>
         </section>

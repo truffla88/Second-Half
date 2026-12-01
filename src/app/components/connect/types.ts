@@ -2,6 +2,7 @@ export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  photo?: string;
   userType: string;
   sport?: string;
   university?: string;
