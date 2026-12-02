@@ -1,4 +1,7 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { Maximize2 } from "lucide-react";
+import { Button } from "../ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
 import { PlayerCard } from "./PlayerCard";
 import { MentorMatchCard } from "./MentorMatchCard";
 import type { MentorMatch } from "./matching";
@@ -17,14 +20,29 @@ interface MatchPanelProps {
   empty: ReactNode;
   /** Shown under the card, e.g. an "Edit my card" button */
   cardAction?: ReactNode;
+  /** Adds a "Preview bigger" button that opens the card large in a pop-up. */
+  resizable?: boolean;
 }
 
+/** How much bigger the card is in the preview. */
+const PREVIEW_ZOOM = 1.6;
+
 /** A player card on the left and the people it matches with on the right. */
-export function MatchPanel({ card, title, subtitle, count, matches, isRequested, isSending, onRequest, empty, cardAction }: MatchPanelProps) {
+export function MatchPanel({ card, title, subtitle, count, matches, isRequested, isSending, onRequest, empty, cardAction, resizable }: MatchPanelProps) {
+  const [previewOpen, setPreviewOpen] = useState(false);
+
   return (
     <div className="grid items-start gap-8 rounded-3xl border border-border bg-card-raised/50 p-5 md:grid-cols-[auto_1fr] md:p-8">
-      <div className="mx-auto w-64 space-y-3 md:sticky md:top-8">
-        <PlayerCard key={card.id} card={card} />
+      <div className={`mx-auto space-y-3 md:sticky md:top-8 ${resizable ? "w-64 md:w-[22.4rem]" : "w-64"}`}>
+        {/* Your own card is shown the largest. Scaling the whole card keeps its text and photo in proportion. */}
+        <div className={resizable ? "w-64 md:[zoom:1.4]" : "w-64"}>
+          <PlayerCard key={card.id} card={card} />
+        </div>
+        {resizable && (
+          <Button type="button" variant="outline" size="sm" className="w-full" onClick={() => setPreviewOpen(true)}>
+            <Maximize2 /> Preview bigger
+          </Button>
+        )}
         {cardAction}
       </div>
 
@@ -51,6 +69,20 @@ export function MatchPanel({ card, title, subtitle, count, matches, isRequested,
           )}
         </div>
       </div>
+
+      {resizable && (
+        <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+          <DialogContent className="max-h-[95vh] w-auto max-w-[95vw] overflow-auto border-border bg-card sm:max-w-fit">
+            <DialogHeader>
+              <DialogTitle>Your player card</DialogTitle>
+              <DialogDescription>Tap the card to flip it.</DialogDescription>
+            </DialogHeader>
+            <div className="mx-auto w-64" style={{ zoom: PREVIEW_ZOOM }}>
+              <PlayerCard key={card.id} card={card} />
+            </div>
+          </DialogContent>
+        </Dialog>
+      )}
     </div>
   );
 }

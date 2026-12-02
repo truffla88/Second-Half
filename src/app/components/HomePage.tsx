@@ -3,32 +3,25 @@ import { useNavigate, Link } from "react-router";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
-import { Users, MessageSquare, TrendingUp, Heart, Target, Zap, Clock, CheckCircle2, Sparkles } from "lucide-react";
+import { Users, MessageSquare, TrendingUp, Zap } from "lucide-react";
+import { Target } from "lucide-react";
 import { supabase } from "/utils/supabase/client";
 import { apiRequest } from "/utils/api";
-import { toast } from "sonner";
-
-interface UserProfile {
-  id: string;
-  name: string;
-  email: string;
-  userType: string;
-  sport?: string;
-  university?: string;
-  major?: string;
-  sector?: string;
-  expertise?: string[];
-  location?: string;
-  bio?: string;
-  whyConnect?: string;
-  matchScore?: number;
-}
+import type { UserProfile } from "./connect/types";
+import { sampleCandidatesFor } from "./connect/sampleProfiles";
+import { rankMatches } from "./connect/scoreMatch";
+import { ProfileDialog, RoleBadge } from "./connect/ProfileDialog";
+import { ConnectDialog } from "./connect/ConnectDialog";
 
 export function HomePage() {
   const [user, setUser] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [suggestions, setSuggestions] = useState<UserProfile[]>([]);
+  const [me, setMe] = useState<UserProfile | null>(null);
+  const [requested, setRequested] = useState<string[]>([]);
   const [connections, setConnections] = useState<UserProfile[]>([]);
+  const [viewing, setViewing] = useState<UserProfile | null>(null);
+  const [composeTo, setComposeTo] = useState<UserProfile | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -44,18 +37,22 @@ export function HomePage() {
     }
 
     setUser(session.user);
-    await loadData(session.access_token);
+    await loadData(session.access_token, session.user.id);
     setLoading(false);
   };
 
-  const loadData = async (accessToken: string) => {
+  const loadData = async (accessToken: string, userId: string) => {
     try {
-      // Load top 3 suggestions
+      // Your own profile, used to score the sample mentors
+      const profileResponse = await apiRequest(`/profile/${userId}`, { token: accessToken });
+      if (profileResponse.ok) setMe((await profileResponse.json()).profile ?? null);
+
+      // Suggestions from real members
       const suggestionsResponse = await apiRequest("/suggestions", { token: accessToken });
 
       if (suggestionsResponse.ok) {
         const data = await suggestionsResponse.json();
-        setSuggestions(data.suggestions?.slice(0, 3) || []);
+        setSuggestions(data.suggestions || []);
       }
 
       // Load connections
@@ -70,23 +67,19 @@ export function HomePage() {
     }
   };
 
-  const handleConnect = async (targetUserId: string) => {
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      if (!session) return;
-
-      const response = await apiRequest("/connect", { method: "POST", token: session.access_token, body: { targetUserId } });
-
-      if (response.ok) {
-        toast.success("Connection request sent!");
-        // Reload data
-        await loadData(session.access_token);
-      }
-    } catch (error) {
-      console.error("Error connecting:", error);
-      toast.error("Failed to connect. Please try again.");
-    }
+  // Connect opens a message box with a suggested note. The request goes out together with the message.
+  const startConnect = (targetUserId: string) => {
+    const person = [...suggestions, ...sampleCandidatesFor(me)].find((p) => p.id === targetUserId);
+    if (person) setComposeTo(person);
   };
+
+  const handleSent = async (targetUserId: string) => {
+    setRequested((prev) => [...prev, targetUserId]);
+    const { data: { session } } = await supabase.auth.getSession();
+    if (session) await loadData(session.access_token, session.user.id);
+  };
+
+  const isRequested = (id: string) => requested.includes(id) || connections.some((c) => c.id === id);
 
   if (loading) {
     return (
@@ -97,6 +90,8 @@ export function HomePage() {
   }
 
   const userName = user?.user_metadata?.name || "User";
+  // Real members and sample people are scored the same way against your saved profile.
+  const reachOut = rankMatches(me, [...suggestions, ...sampleCandidatesFor(me)], 3);
   const weeklyConnectionGoal = 5;
   const connectionsThisWeek = connections.length; // This would ideally track weekly connections
 
@@ -106,38 +101,38 @@ export function HomePage() {
         {/* Welcome Section */}
         <div className="mb-8">
           <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
-            Welcome back, {userName}!
+            Welcome back, {userName.split(" ")[0]}!
           </h1>
           <p className="text-lg text-foreground/80">
-            Your journey starts with connection. Let's build meaningful relationships today.
+            Here's where your network stands this week.
           </p>
         </div>
 
         {/* Connection Progress Card */}
-        <Card className="bg-gradient-to-br from-primary/20 to-primary/70/20 border-primary mb-8">
+        <Card className="bg-card border-border border-l-4 border-l-primary mb-8">
           <CardHeader>
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
-                <div className="p-3 bg-primary rounded-lg">
+                <div className="p-3 bg-primary">
                   <Target className="w-6 h-6 text-white" />
                 </div>
                 <div>
-                  <CardTitle className="text-foreground text-xl">Weekly Connection Goal</CardTitle>
-                  <CardDescription className="text-primary">
-                    {connectionsThisWeek} / {weeklyConnectionGoal} connections made this week
+                  <CardTitle className="text-foreground text-xl">Weekly goal</CardTitle>
+                  <CardDescription className="text-muted">
+                    {connectionsThisWeek} of {weeklyConnectionGoal} connections this week
                   </CardDescription>
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-3xl font-bold text-foreground">{Math.round((connectionsThisWeek / weeklyConnectionGoal) * 100)}%</div>
-                <div className="text-sm text-primary">Complete</div>
+                <div className="text-sm text-muted">of goal</div>
               </div>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="w-full bg-card/50 rounded-full h-3 overflow-hidden">
+            <div className="w-full bg-border h-2 overflow-hidden">
               <div 
-                className="bg-gradient-to-r from-primary to-blue-400 h-full rounded-full transition-all duration-500"
+                className="bg-primary h-full transition-all duration-500"
                 style={{ width: `${Math.min((connectionsThisWeek / weeklyConnectionGoal) * 100, 100)}%` }}
               />
             </div>
@@ -150,21 +145,18 @@ export function HomePage() {
             {/* 3 People to Reach Out Today */}
             <Card className="bg-card border-border">
               <CardHeader>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="p-2 bg-yellow-900/30 rounded-lg">
-                    <Sparkles className="w-5 h-5 text-yellow-400" />
-                  </div>
-                  <CardTitle className="text-foreground">3 People to Reach Out to Today</CardTitle>
+                <div className="mb-2">
+                  <CardTitle className="text-foreground">Reach out today</CardTitle>
                 </div>
                 <CardDescription className="text-muted">
-                  Smart recommendations based on your profile and goals
+                  People who match your sport, major, and goals
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
-                {suggestions.length === 0 ? (
+                {reachOut.length === 0 ? (
                   <div className="text-center py-8">
                     <Users className="w-12 h-12 text-muted mx-auto mb-3" />
-                    <p className="text-muted">No suggestions available yet</p>
+                    <p className="text-muted">No strong matches yet. Add your sport, major, and a short bio to get better ones.</p>
                     <Link to="/connect">
                       <Button className="mt-4 bg-primary hover:bg-primary/90">
                         Explore Connect
@@ -172,49 +164,59 @@ export function HomePage() {
                     </Link>
                   </div>
                 ) : (
-                  suggestions.map((person) => (
+                  reachOut.map((person) => (
                     <div
                       key={person.id}
-                      className="flex flex-col sm:flex-row gap-4 p-4 border border-border rounded-lg hover:border-primary transition-colors bg-card-raised"
+                      className="flex flex-col sm:flex-row gap-4 p-4 border border-border hover:border-primary transition-colors bg-card-raised"
                     >
-                      <div className="w-16 h-16 bg-gradient-to-br from-primary to-primary/70 rounded-full flex items-center justify-center flex-shrink-0">
-                        <span className="text-white text-xl font-bold">
-                          {person.name.charAt(0)}
-                        </span>
+                      <div className="w-16 h-16 bg-primary flex items-center justify-center flex-shrink-0 overflow-hidden">
+                        {person.photo ? (
+                          <img src={person.photo} alt={person.name} className="h-full w-full object-cover object-center" />
+                        ) : (
+                          <span className="text-white text-xl font-bold">
+                            {person.name.charAt(0)}
+                          </span>
+                        )}
                       </div>
                       <div className="flex-1">
                         <div className="flex items-start justify-between mb-2">
                           <div>
                             <h3 className="font-semibold text-lg text-foreground">{person.name}</h3>
+                            <RoleBadge profile={person} />
                             <p className="text-sm text-muted">
+                              {person.company && `${person.company} • `}
                               {person.sport && `${person.sport} • `}
                               {person.university || person.sector}
                             </p>
                           </div>
                           {person.matchScore !== undefined && person.matchScore > 0 && (
-                            <Badge variant="outline" className="border-yellow-600 text-yellow-400 bg-yellow-900/20">
-                              <Sparkles className="w-3 h-3 mr-1" />
-                              {person.matchScore} match
-                            </Badge>
+                            <span className="text-sm font-semibold text-primary">
+                              {person.matchScore}% match
+                            </span>
                           )}
                         </div>
-                        {person.whyConnect && (
-                          <p className="text-sm text-muted mb-3 italic">"{person.whyConnect}"</p>
+                        {!!person.reasons?.length ? (
+                          <p className="text-sm text-foreground mb-3">
+                            <span className="font-semibold text-primary">Recommended because </span>
+                            {person.reasons.join(", ")}.
+                          </p>
+                        ) : (
+                          person.whyConnect && (
+                            <p className="text-sm text-muted mb-3 italic">"{person.whyConnect}"</p>
+                          )
                         )}
                         <div className="flex gap-2">
                           <Button 
                             size="sm" 
                             className="bg-primary hover:bg-primary/90"
-                            onClick={() => handleConnect(person.id)}
+                            disabled={isRequested(person.id)}
+                            onClick={() => startConnect(person.id)}
                           >
-                            <Zap className="w-4 h-4 mr-2" />
-                            Connect Now
+                            {isRequested(person.id) ? "Requested" : "Connect"}
                           </Button>
-                          <Link to="/connect">
-                            <Button size="sm" variant="outline" className="border-border text-foreground/80 hover:bg-card-raised">
-                              View Profile
-                            </Button>
-                          </Link>
+                          <Button size="sm" variant="outline" className="border-border text-foreground/80 hover:bg-card-raised" onClick={() => setViewing(person)}>
+                            View Profile
+                          </Button>
                         </div>
                       </div>
                     </div>
@@ -226,19 +228,15 @@ export function HomePage() {
             {/* Pending Responses */}
             <Card className="bg-card border-border">
               <CardHeader>
-                <div className="flex items-center gap-3 mb-2">
-                  <div className="p-2 bg-orange-900/30 rounded-lg">
-                    <Clock className="w-5 h-5 text-orange-400" />
-                  </div>
-                  <CardTitle className="text-foreground">Pending Responses</CardTitle>
+                <div className="mb-2">
+                  <CardTitle className="text-foreground">Pending requests</CardTitle>
                 </div>
-                <CardDescription className="text-muted">Connection requests waiting for your action</CardDescription>
+                <CardDescription className="text-muted">Requests waiting for your reply</CardDescription>
               </CardHeader>
               <CardContent>
                 <div className="text-center py-8">
-                  <CheckCircle2 className="w-12 h-12 text-green-600 mx-auto mb-3" />
-                  <p className="text-muted">You're all caught up!</p>
-                  <p className="text-sm text-muted mt-1">No pending connection requests</p>
+                  <p className="text-foreground">Nothing waiting on you.</p>
+                  <p className="text-sm text-muted mt-1">New requests will show up here.</p>
                 </div>
               </CardContent>
             </Card>
@@ -249,7 +247,7 @@ export function HomePage() {
             {/* Connection Stats */}
             <Card className="bg-card border-border">
               <CardHeader>
-                <CardTitle className="text-lg text-foreground">Your Network</CardTitle>
+                <CardTitle className="text-lg text-foreground">Your network</CardTitle>
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="flex items-center justify-between p-3 bg-card-raised rounded-lg">
@@ -304,24 +302,22 @@ export function HomePage() {
                 </Link>
               </CardContent>
             </Card>
-
-            {/* Motivation */}
-            <Card className="bg-gradient-to-br from-peer/10 to-primary/10 border-peer/30">
-              <CardContent className="pt-6">
-                <div className="text-center space-y-3">
-                  <div className="w-12 h-12 bg-peer rounded-full flex items-center justify-center mx-auto">
-                    <Heart className="w-6 h-6 text-white" />
-                  </div>
-                  <h3 className="text-foreground font-semibold">Keep Building!</h3>
-                  <p className="text-sm text-muted">
-                    Every connection is a step forward in your journey. You're doing great!
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
           </div>
         </div>
       </div>
+      {viewing && (
+        <ProfileDialog
+          profile={viewing}
+          open
+          onOpenChange={(open) => !open && setViewing(null)}
+          isConnected={isRequested(viewing.id)}
+          onConnect={(id) => {
+            setViewing(null);
+            startConnect(id);
+          }}
+        />
+      )}
+      <ConnectDialog me={me} target={composeTo} onClose={() => setComposeTo(null)} onSent={handleSent} />
     </div>
   );
 }

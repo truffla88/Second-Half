@@ -50,6 +50,7 @@ export const router = createBrowserRouter([
       { path: "inbox", Component: Inbox },
       { path: "coaches", Component: Coaches },
       { path: "events", Component: Events },
+      { path: "player-cards", element: <Cards embedded /> },
     ],
   },
 ]);

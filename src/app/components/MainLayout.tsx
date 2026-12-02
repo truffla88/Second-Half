@@ -98,7 +98,7 @@ export function MainLayout() {
     { path: "/faculty", label: "Faculty", icon: GraduationCap },
     { path: "/events", label: "Events", icon: Calendar },
     { path: "/inbox", label: "Inbox", icon: Inbox },
-    { path: "/cards", label: "Player Cards", icon: Trophy },
+    { path: "/player-cards", label: "Player Cards", icon: Trophy },
   ];
 
   return (
@@ -160,7 +160,7 @@ export function MainLayout() {
                   <Link
                     key={tab.path}
                     to={tab.path}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap ${
+                    className={`flex items-center gap-2 px-4 py-2 rounded-lg font-display text-base uppercase tracking-wider transition-colors whitespace-nowrap ${
                       isActive
                         ? "bg-primary text-primary-foreground"
                         : "text-white/65 hover:text-white hover:bg-white/10"

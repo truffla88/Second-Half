@@ -17,6 +17,8 @@ export interface PlayerCardData {
   photo?: string;
   /** Job (mentors) or what they're studying toward (athletes) */
   profession: string;
+  /** Where a mentor works */
+  company?: string;
   number: string;
   sport: string;
   position: string;
@@ -50,6 +52,7 @@ export const SAMPLE_CARDS: PlayerCardData[] = [
     name: "Jordan Ellis",
     photo: "https://randomuser.me/api/portraits/men/32.jpg",
     profession: "Management consultant",
+    company: "Deloitte",
     number: "8",
     sport: "Soccer",
     position: "Midfielder",
@@ -73,6 +76,7 @@ export const SAMPLE_CARDS: PlayerCardData[] = [
     name: "Maya Brooks",
     photo: "https://randomuser.me/api/portraits/women/44.jpg",
     profession: "Product manager",
+    company: "Red Hat",
     number: "4",
     sport: "Track & Field",
     position: "400m",
@@ -96,6 +100,7 @@ export const SAMPLE_CARDS: PlayerCardData[] = [
     name: "Priya Shah",
     photo: "https://randomuser.me/api/portraits/women/68.jpg",
     profession: "Physician assistant",
+    company: "WakeMed Health",
     number: "11",
     sport: "Gymnastics",
     position: "All-around",
@@ -119,6 +124,7 @@ export const SAMPLE_CARDS: PlayerCardData[] = [
     name: "Marcus Reed",
     photo: "https://randomuser.me/api/portraits/men/75.jpg",
     profession: "Civil engineer",
+    company: "Kimley-Horn",
     number: "52",
     sport: "Football",
     position: "Linebacker",

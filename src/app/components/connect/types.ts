@@ -8,11 +8,15 @@ export interface UserProfile {
   university?: string;
   major?: string;
   sector?: string;
+  /** Where a mentor works, e.g. "Deloitte" */
+  company?: string;
   expertise?: string[];
   location?: string;
   bio?: string;
   whyConnect?: string;
   matchScore?: number;
+  /** Why this person was recommended, e.g. "also played soccer" */
+  reasons?: string[];
   currentActivity?: string; // shown on peer cards
   workingOn?: string; // shown on peer cards
   /** What the member chose to show on their player card. Empty fields fall back to profile info. */

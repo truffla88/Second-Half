@@ -5,6 +5,7 @@ import type { CardDetails, UserProfile } from "../connect/types";
 import type { MentorMatch } from "./matching";
 import { isMentorProfile, profileToCard, suggestionsToMatches } from "./liveCards";
 import type { PlayerCardData } from "./sampleCards";
+import { sampleCandidatesFor } from "../connect/sampleProfiles";
 
 export type LiveMatches =
   | { status: "loading" | "signedOut" | "noProfile" | "error" }
@@ -14,23 +15,24 @@ export type LiveMatches =
       isMentor: boolean;
       me: UserProfile;
       myCard: PlayerCardData;
-      /** Saves the member's own card details to their profile. Returns true on success. */
-      saveCard: (details: CardDetails) => Promise<boolean>;
+      /** Saves card details and any changed profile fields (photo, sport, major...) to the member's profile. Returns true on success. */
+      saveCard: (details: CardDetails, profileUpdates?: Partial<UserProfile>) => Promise<boolean>;
       matches: MentorMatch[];
+      /** Real members and sample people your matches are scored from. */
+      candidates: UserProfile[];
       connected: Set<string>;
-      sending: Set<string>;
-      connect: (userId: string, name: string) => Promise<void>;
+      /** Call after an intro message was sent so the match shows "Intro requested". */
+      markConnected: (userId: string) => void;
     };
 
 /** The signed-in user's own card and real matches from the backend. Signed-out visitors get "signedOut". */
 export function useLiveMatches(): LiveMatches {
   const [state, setState] = useState<
     | { status: "loading" | "signedOut" | "noProfile" | "error" }
-    | { status: "ready"; me: UserProfile; matches: MentorMatch[] }
+    | { status: "ready"; me: UserProfile; candidates: UserProfile[] }
   >({ status: "loading" });
   const [token, setToken] = useState<string | null>(null);
   const [connected, setConnected] = useState<Set<string>>(new Set());
-  const [sending, setSending] = useState<Set<string>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
@@ -56,7 +58,8 @@ export function useLiveMatches(): LiveMatches {
 
         if (cancelled) return;
         setConnected(new Set(connections.map((u) => u.id)));
-        setState({ status: "ready", me, matches: suggestionsToMatches(me, suggestions) });
+        // Real members from Supabase plus the sample people, all scored against your saved profile.
+        setState({ status: "ready", me, candidates: [...suggestions, ...sampleCandidatesFor(me)] });
       } catch (error) {
         console.error("Error loading player card matches:", error);
         if (!cancelled) setState({ status: "error" });
@@ -67,30 +70,12 @@ export function useLiveMatches(): LiveMatches {
     };
   }, []);
 
-  const connect = async (userId: string, name: string) => {
-    if (!token) return;
-    setSending((prev) => new Set(prev).add(userId));
-    try {
-      const res = await apiRequest("/connect", { method: "POST", token, body: { targetUserId: userId } });
-      if (!res.ok) throw new Error(`connect ${res.status}`);
-      setConnected((prev) => new Set(prev).add(userId));
-      toast.success(`Intro requested with ${name}`, { description: "You'll find them in your connections." });
-    } catch (error) {
-      console.error("Error connecting:", error);
-      toast.error("Couldn't send that request. Please try again.");
-    } finally {
-      setSending((prev) => {
-        const next = new Set(prev);
-        next.delete(userId);
-        return next;
-      });
-    }
-  };
+  const markConnected = (userId: string) => setConnected((prev) => new Set(prev).add(userId));
 
-  const saveCard = async (details: CardDetails) => {
+  const saveCard = async (details: CardDetails, profileUpdates: Partial<UserProfile> = {}) => {
     if (!token || state.status !== "ready") return false;
     // The backend replaces the whole profile on save, so send everything we have.
-    const updated: UserProfile = { ...state.me, card: details };
+    const updated: UserProfile = { ...state.me, ...profileUpdates, card: details };
     try {
       const res = await apiRequest("/profile", { method: "POST", token, body: updated });
       if (!res.ok) throw new Error(`profile ${res.status}`);
@@ -111,9 +96,9 @@ export function useLiveMatches(): LiveMatches {
     me: state.me,
     myCard: profileToCard(state.me),
     saveCard,
-    matches: state.matches,
+    matches: suggestionsToMatches(state.me, state.candidates),
+    candidates: state.candidates,
     connected,
-    sending,
-    connect,
+    markConnected,
   };
 }

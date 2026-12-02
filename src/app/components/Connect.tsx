@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import {
-  Bell, CheckCircle2, MessageCircle, Search, Sparkles, Target, TrendingUp, UserCheck, Users,
+  Bell, CheckCircle2, MessageCircle, Search, Target, TrendingUp, UserCheck, Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest, getSession } from "/utils/api";
@@ -11,7 +11,9 @@ import { Badge } from "./ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Tabs, TabsList, TabsTrigger } from "./ui/tabs";
 import { ProfileCard } from "./connect/ProfileCard";
-import { SAMPLE_PROFILES, filterSampleProfiles, isSampleId } from "./connect/sampleProfiles";
+import { ConnectDialog } from "./connect/ConnectDialog";
+import { SAMPLE_PROFILES, filterSampleProfiles, isSampleId, sampleCandidatesFor } from "./connect/sampleProfiles";
+import { rankMatches } from "./connect/scoreMatch";
 import {
   EXPERTISE_OPTIONS, PEER_GOAL_OPTIONS, SPORT_OPTIONS,
   type Circle, type Notification, type UserProfile, type ViewMode,
@@ -31,6 +33,8 @@ export function Connect() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [circles, setCircles] = useState<Circle[]>([]);
   const [userCircles, setUserCircles] = useState<string[]>([]);
+  const [me, setMe] = useState<UserProfile | null>(null);
+  const [composeTo, setComposeTo] = useState<UserProfile | null>(null);
 
   // ---- Loading data -------------------------------------------------------
 
@@ -50,6 +54,7 @@ export function Connect() {
       const token = session.access_token;
 
       await Promise.all([
+        loadInto(token, `/profile/${session.user.id}`, (d) => setMe(d.profile ?? null)),
         loadInto(token, "/suggestions", (d) => setSuggestions(d.suggestions || [])),
         loadInto(token, "/saved", (d) => setSavedUsers(d.saved.map((u: UserProfile) => u.id))),
         loadInto(token, "/connections", (d) => setConnectedUsers(d.connections.map((u: UserProfile) => u.id))),
@@ -103,30 +108,10 @@ export function Connect() {
 
   // ---- Actions ------------------------------------------------------------
 
-  const handleConnect = async (targetUserId: string) => {
-    if (isSampleId(targetUserId)) {
-      setConnectedUsers((prev) => [...prev, targetUserId]);
-      toast.success("Connection request sent! (Sample profile, nothing was sent.)");
-      return;
-    }
-    try {
-      const session = await getSession();
-      if (!session) return;
-
-      const response = await apiRequest("/connect", {
-        method: "POST",
-        token: session.access_token,
-        body: { targetUserId },
-      });
-
-      if (response.ok) {
-        setConnectedUsers((prev) => [...prev, targetUserId]);
-        toast.success("Connection request sent!");
-      }
-    } catch (error) {
-      console.error("Error connecting:", error);
-      toast.error("Failed to connect. Please try again.");
-    }
+  // Connect opens a message box with a suggested note. The request goes out together with the message.
+  const startConnect = (targetUserId: string) => {
+    const person = [...searchResults, ...suggestions, ...SAMPLE_PROFILES].find((p) => p.id === targetUserId);
+    if (person) setComposeTo(person);
   };
 
   const handleSave = async (targetUserId: string) => {
@@ -202,7 +187,7 @@ export function Connect() {
       isConnected={connectedUsers.includes(profile.id)}
       isSaved={savedUsers.includes(profile.id)}
       showMatchScore={showMatchScore}
-      onConnect={handleConnect}
+      onConnect={startConnect}
       onSave={handleSave}
     />
   );
@@ -213,26 +198,26 @@ export function Connect() {
   // Real members first, then the hardcoded sample people (until there are more real members).
   const sampleResults = filterSampleProfiles(viewMode, searchTerm, filterSport, filterExpertise);
   const allResults = [...searchResults, ...sampleResults];
-  const sampleSuggestions = isMentors ? SAMPLE_PROFILES.filter((p) => p.userType === "Alumni mentor").slice(0, 3) : [];
-  const topSuggestions = suggestions.length > 0 ? suggestions.slice(0, 3) : sampleSuggestions;
+  // Score real members and sample people the same way, against the profile saved in Supabase.
+  const topSuggestions = isMentors ? rankMatches(me, [...suggestions, ...sampleCandidatesFor(me)], 3) : [];
 
   return (
     <div className="min-h-screen bg-background py-8 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
         {/* Recent activity */}
         {notifications.length > 0 && (
-          <Card className="bg-gradient-to-r from-primary/20 to-peer/20 border-primary/40">
+          <Card className="bg-card border-border border-l-4 border-l-primary">
             <CardContent className="p-4">
               <div className="flex items-center gap-3">
                 <Bell className="w-5 h-5 text-primary" />
                 <div className="flex-1">
-                  <p className="text-sm text-foreground font-semibold">Recent Activity</p>
+                  <p className="text-sm text-foreground font-semibold">Recent activity</p>
                   <div className="flex gap-4 mt-2 flex-wrap">
                     {notifications.slice(0, 3).map((notif) => (
                       <div key={notif.id} className="flex items-center gap-2 text-sm text-muted">
                         {notif.type === "connection" && <UserCheck className="w-4 h-4 text-success" />}
                         {notif.type === "message" && <MessageCircle className="w-4 h-4 text-primary" />}
-                        {notif.type === "recommendation" && <Sparkles className="w-4 h-4 text-primary" />}
+                        {notif.type === "recommendation" && <Target className="w-4 h-4 text-primary" />}
                         <span>{notif.message}</span>
                         <span className="text-muted text-xs">{notif.time}</span>
                       </div>
@@ -246,11 +231,10 @@ export function Connect() {
 
         {/* Header */}
         <div className="mb-8">
-          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2 flex items-center gap-3">
-            <Sparkles className="w-8 h-8 text-primary" />
+          <h1 className="text-3xl md:text-4xl font-bold text-foreground mb-2">
             Connect
           </h1>
-          <p className="text-lg text-muted">Build your professional network and find goal-oriented peers</p>
+          <p className="text-lg text-muted">Find alumni mentors and fellow student-athletes at NC State.</p>
         </div>
 
         {/* Mentors / Peers toggle */}
@@ -275,12 +259,12 @@ export function Connect() {
         {isMentors && topSuggestions.length > 0 && (
           <section className="space-y-4">
             <SectionHeader
-              icon={<Sparkles className="w-6 h-6 text-primary" />}
+              icon={<Target className="w-6 h-6 text-primary" />}
               iconBg="bg-primary/15"
-              title="Top Recommendations for You"
-              subtitle="Based on your sport, major, goals, and experience level"
+              title="Recommended for you"
+              subtitle="Matched on your sport, major, and goals"
             />
-            <div className="space-y-4">{topSuggestions.map((p) => renderProfile(p, true))}</div>
+            <div className="space-y-3">{topSuggestions.map((p) => renderProfile(p, true))}</div>
           </section>
         )}
 
@@ -290,8 +274,8 @@ export function Connect() {
             <SectionHeader
               icon={<Target className="w-6 h-6 text-peer" />}
               iconBg="bg-peer/15"
-              title="Goal-Oriented Circles"
-              subtitle="Join circles to network with peers who share your goals"
+              title="Circles"
+              subtitle="Small groups of peers working toward the same goal"
             />
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {circles.map((circle) => {
@@ -330,11 +314,11 @@ export function Connect() {
           <SectionHeader
             icon={<Search className="w-6 h-6 text-muted" />}
             iconBg="bg-card-raised"
-            title={isMentors ? "Find the Right Mentor" : "Find Study Buddies & Career Partners"}
+            title={isMentors ? "Browse mentors" : "Browse peers"}
             subtitle={
               isMentors
-                ? "Search and filter to find mentors who match your goals"
-                : "Connect with peers in your major or with similar career goals"
+                ? "Search by name, industry, or sport"
+                : "Find people in your major or with similar goals"
             }
           />
 
@@ -375,8 +359,8 @@ export function Connect() {
               <Card className="bg-card border-border">
                 <CardContent className="py-12 text-center">
                   <Users className="w-12 h-12 text-muted mx-auto mb-4" />
-                  <p className="text-muted text-lg">No results found</p>
-                  <p className="text-muted text-sm mt-2">Try adjusting your search filters or check back later</p>
+                  <p className="text-muted text-lg">No one matches that search</p>
+                  <p className="text-muted text-sm mt-2">Try removing a filter.</p>
                 </CardContent>
               </Card>
             ) : (
@@ -385,6 +369,13 @@ export function Connect() {
           </div>
         </section>
       </div>
+
+      <ConnectDialog
+        me={me}
+        target={composeTo}
+        onClose={() => setComposeTo(null)}
+        onSent={(id) => setConnectedUsers((prev) => [...prev, id])}
+      />
     </div>
   );
 }

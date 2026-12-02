@@ -15,6 +15,7 @@ import { MatchPanel } from "./cards/MatchPanel"
 import { matchMentors } from "./cards/matching"
 import { useLiveMatches } from "./cards/useLiveMatches"
 import { SAMPLE_CARDS, type CardRole } from "./cards/sampleCards"
+import { ConnectDialog } from "./connect/ConnectDialog"
 
 type Filter = "all" | CardRole
 
@@ -38,11 +39,14 @@ const firstName = (name: string) => name.split(" ")[0]
  * Public page (no login needed). Signed-in users see their own card and real matches they can connect with.
  * Everyone else sees sample cards: pick a student-athlete and see the mentors it matches with.
  */
-export function Cards() {
+export function Cards({ embedded = false }: { embedded?: boolean }) {
   const [athleteId, setAthleteId] = useState(ATHLETES[0].id)
   const [requested, setRequested] = useState<Set<string>>(new Set())
   const [filter, setFilter] = useState<Filter>("all")
+  const [composeId, setComposeId] = useState<string | null>(null)
   const live = useLiveMatches()
+  // Signed-in members land straight on their own card.
+  const showMine = live.status === "ready"
 
   const athlete = ATHLETES.find((a) => a.id === athleteId) ?? ATHLETES[0]
   const matches = useMemo(() => matchMentors(athlete, MENTORS), [athlete])
@@ -66,6 +70,7 @@ export function Cards() {
 
       {/* ---- Screen view ---- */}
       <div className="print:hidden">
+        {!embedded && (
         <header className="dark border-b border-border bg-black">
           <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-6 py-4">
             <Link to="/" className="flex items-center">
@@ -91,18 +96,19 @@ export function Cards() {
             </div>
           </div>
         </header>
+        )}
 
         <main className="mx-auto max-w-6xl px-6 py-10 md:py-14">
-          {live.status === "ready" ? (
+          {showMine && live.status === "ready" ? (
             <>
               {/* Signed in: your card and real matches */}
               <p className="text-xs font-bold uppercase tracking-[0.2em] text-primary">
                 Your player card
               </p>
               <h1 className="mt-2 text-3xl font-bold tracking-tight text-foreground md:text-5xl">
-                Welcome back, {firstName(live.myCard.name)}.
+                Welcome back, {firstName(live.myCard.name)}!
               </h1>
-              <p className="mt-4 max-w-2xl text-base text-muted md:text-lg">
+              <p className="mt-4 text-base text-muted md:whitespace-nowrap md:text-lg">
                 {live.isMentor
                   ? "Here are student-athletes you could help. Request an intro to start the conversation."
                   : "Here are the mentors who match your card. Request an intro to start the conversation."}
@@ -111,6 +117,7 @@ export function Cards() {
               <section className="mt-10" aria-label="Your matches">
                 <MatchPanel
                   card={live.myCard}
+                  resizable
                   cardAction={<CardEditor me={live.me} onSave={live.saveCard} />}
                   title={
                     live.isMentor
@@ -120,8 +127,7 @@ export function Cards() {
                   subtitle="Matched on sport, major, school, and shared interests from your profile."
                   matches={live.matches}
                   isRequested={(id) => live.connected.has(id)}
-                  isSending={(id) => live.sending.has(id)}
-                  onRequest={live.connect}
+                  onRequest={(id) => setComposeId(id)}
                   empty={
                     <>
                       No matches yet. Adding your sport, major and interests
@@ -137,6 +143,12 @@ export function Cards() {
                 />
               </section>
 
+              <ConnectDialog
+                me={live.me}
+                target={live.candidates.find((p) => p.id === composeId) ?? null}
+                onClose={() => setComposeId(null)}
+                onSent={live.markConnected}
+              />
             </>
           ) : (
             <>
@@ -251,8 +263,8 @@ export function Cards() {
             </>
           )}
 
-          {/* Sample roster: only for visitors who aren't signed in */}
-          {live.status !== "ready" && (
+          {/* Roster: sample cards, only for signed-out visitors */}
+          {!showMine && (
           <section className="mt-16" aria-labelledby="all-cards">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>

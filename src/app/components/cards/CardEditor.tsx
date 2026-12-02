@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Pencil } from "lucide-react";
+import { useRef, useState } from "react";
+import { Camera, Pencil, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "../ui/dialog";
 import { Input } from "../ui/input";
@@ -8,10 +8,12 @@ import { Textarea } from "../ui/textarea";
 import { CARD_LIMITS, type CardDetails, type UserProfile } from "../connect/types";
 import { isMentorProfile, profileToCard } from "./liveCards";
 import { PlayerCardBack, PlayerCardFront } from "./PlayerCard";
+import { PhotoCropper } from "./PhotoCropper";
 
 interface CardEditorProps {
   me: UserProfile;
-  onSave: (details: CardDetails) => Promise<boolean>;
+  /** Saves the card details plus any profile fields (photo, sport, major...) changed in the editor. */
+  onSave: (details: CardDetails, profileUpdates: Partial<UserProfile>) => Promise<boolean>;
 }
 
 /** Lets a member choose what goes on their own player card, with a live preview. */
@@ -21,24 +23,59 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
   const [draft, setDraft] = useState<CardDetails>({});
   const [tagsText, setTagsText] = useState("");
   const [side, setSide] = useState<"front" | "back">("front");
+  const [photo, setPhoto] = useState<string | undefined>(undefined);
+  const [photoError, setPhotoError] = useState("");
+  const [cropSrc, setCropSrc] = useState<string | null>(null);
+  const [about, setAbout] = useState({ sport: "", major: "", university: "", location: "", company: "" });
+  const fileRef = useRef<HTMLInputElement>(null);
 
   const mentor = isMentorProfile(me);
   const tags = tagsText.split(",").map((t) => t.trim().slice(0, CARD_LIMITS.tag)).filter(Boolean).slice(0, CARD_LIMITS.tags);
   const details: CardDetails = { ...trimAll(draft), tags };
-  const preview = profileToCard({ ...me, card: details });
+  const preview = profileToCard({ ...me, ...about, photo, card: details });
+
+  const onPickPhoto = (file?: File) => {
+    if (!file) return;
+    setPhotoError("");
+    if (!file.type.startsWith("image/")) return setPhotoError("Please choose an image file.");
+    if (file.size > 15 * 1024 * 1024) return setPhotoError("That image is too large. Try one under 15 MB.");
+    setCropSrc(URL.createObjectURL(file));
+  };
+
+  const closeCropper = () => {
+    if (cropSrc) URL.revokeObjectURL(cropSrc);
+    setCropSrc(null);
+  };
 
   const startEditing = (isOpen: boolean) => {
     if (isOpen) {
       setDraft(me.card ?? {});
       setTagsText((me.card?.tags ?? []).join(", "));
       setSide("front");
+      setPhoto(me.photo);
+      setPhotoError("");
+      setCropSrc(null);
+      setAbout({
+        sport: me.sport ?? "",
+        major: me.major ?? "",
+        university: me.university ?? "",
+        location: me.location ?? "",
+        company: me.company ?? "",
+      });
     }
     setOpen(isOpen);
   };
 
   const save = async () => {
     setSaving(true);
-    const ok = await onSave(details);
+    const ok = await onSave(details, {
+      photo,
+      sport: about.sport.trim(),
+      major: about.major.trim(),
+      university: about.university.trim(),
+      location: about.location.trim(),
+      company: about.company.trim(),
+    });
     setSaving(false);
     if (ok) setOpen(false);
   };
@@ -66,6 +103,16 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
           </DialogDescription>
         </DialogHeader>
 
+        {cropSrc ? (
+          <PhotoCropper
+            src={cropSrc}
+            onCancel={closeCropper}
+            onDone={(url) => {
+              setPhoto(url);
+              closeCropper();
+            }}
+          />
+        ) : (
         <div className="grid gap-8 md:grid-cols-[1fr_auto]">
           <form
             className="space-y-4"
@@ -74,6 +121,43 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
               save();
             }}
           >
+            <div className="flex items-center gap-4">
+              <div className="h-20 w-16 shrink-0 overflow-hidden bg-card-raised">
+                {photo ? (
+                  <img src={photo} alt="Your card photo" className="h-full w-full object-cover object-top" />
+                ) : (
+                  <span className="flex h-full w-full items-center justify-center text-xs text-muted">No photo</span>
+                )}
+              </div>
+              <div className="space-y-1.5">
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => {
+                    onPickPhoto(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
+                />
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" onClick={() => fileRef.current?.click()}>
+                    <Camera /> {photo ? "Change photo" : "Add photo"}
+                  </Button>
+                  {photo && (
+                    <Button type="button" variant="ghost" size="sm" onClick={() => setPhoto(undefined)}>
+                      <Trash2 /> Remove
+                    </Button>
+                  )}
+                </div>
+                {photoError ? (
+                  <p className="text-xs text-destructive">{photoError}</p>
+                ) : (
+                  <p className="text-xs text-muted">Pick a picture, then crop it yourself.</p>
+                )}
+              </div>
+            </div>
+
             <div className="grid grid-cols-[6rem_1fr] gap-3">
               <div className="space-y-1.5">
                 <Label htmlFor="card-number" className="text-sm">Number</Label>
@@ -116,6 +200,40 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
               <Input {...field("bestTime")} placeholder="Evenings, 15-min calls" />
             </div>
 
+            <fieldset className="space-y-3 border-t border-border pt-4">
+              <legend className="pr-2 text-sm font-semibold">Athletic &amp; academic details</legend>
+              <p className="text-xs text-muted">Saved to your profile, so they also show in Settings and drive your matches.</p>
+              <div className="grid grid-cols-2 gap-3">
+                {([
+                  ["sport", "Sport", "Dance"],
+                  ["major", "Major", "Computer Science"],
+                  ["university", "University", "NC State"],
+                  ["location", "Location", "Raleigh, NC"],
+                ] as const).map(([key, label, placeholder]) => (
+                  <div key={key} className="space-y-1.5">
+                    <Label htmlFor={`about-${key}`} className="text-sm">{label}</Label>
+                    <Input
+                      id={`about-${key}`}
+                      value={about[key]}
+                      placeholder={placeholder}
+                      onChange={(e) => setAbout((a) => ({ ...a, [key]: e.target.value }))}
+                    />
+                  </div>
+                ))}
+              </div>
+              {mentor && (
+                <div className="space-y-1.5">
+                  <Label htmlFor="about-company" className="text-sm">Company</Label>
+                  <Input
+                    id="about-company"
+                    value={about.company}
+                    placeholder="Where you work now"
+                    onChange={(e) => setAbout((a) => ({ ...a, company: e.target.value }))}
+                  />
+                </div>
+              )}
+            </fieldset>
+
             <div className="flex justify-end gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button type="submit" disabled={saving}>{saving ? "Saving..." : "Save card"}</Button>
@@ -142,6 +260,7 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
             </div>
           </div>
         </div>
+        )}
       </DialogContent>
     </Dialog>
   );

@@ -41,7 +41,7 @@
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
-  --radius: 0.625rem;
+  --radius: 0.125rem;
   --sidebar: var(--card);
   --sidebar-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -104,7 +104,8 @@
 @theme inline {
   /* Brand: Anton headlines, deep navy, Second Half blue */
   --font-display: "Anton", "Impact", system-ui, sans-serif;
-  --font-label: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --font-sans: "Montserrat", system-ui, sans-serif;
+  --font-label: "Montserrat", system-ui, sans-serif;
   --color-brand-navy: var(--brand-navy);
   --color-brand-navy-raised: var(--brand-navy-raised);
   --color-brand-line: var(--brand-line);
@@ -141,7 +142,9 @@
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 2px);
+  --radius-2xl: calc(var(--radius) + 2px);
+  --radius-3xl: calc(var(--radius) + 2px);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar-primary: var(--sidebar-primary);
@@ -159,6 +162,14 @@
 
   body {
     @apply bg-background text-foreground;
+    font-family: var(--font-sans);
+  }
+
+  /* Anton for every heading. It only comes in one weight, so don't fake a bold. */
+  h1, h2, h3, h4 {
+    font-family: var(--font-display);
+    font-synthesis: none;
+    letter-spacing: 0.02em;
   }
 
   /**

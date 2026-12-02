@@ -1,206 +1,155 @@
-import { useState } from "react";
-import { ChevronLeft, ChevronRight, Target, Users, Calendar, Bookmark, Bell, MessageSquare } from "lucide-react";
-import { Button } from "../ui/button";
-import { Progress } from "../ui/progress";
+import { useState, type ReactNode } from "react";
+import { Link } from "react-router";
+import { Bell, Bookmark, Calendar, ChevronLeft, ChevronRight, Check, Target } from "lucide-react";
+
+const GOALS = [
+  { id: "find-mentors", label: "Find a mentor", to: "/connect" },
+  { id: "resume-review", label: "Get my resume reviewed", to: "/career" },
+  { id: "interview-prep", label: "Practice interviewing", to: "/resources" },
+  { id: "network-alums", label: "Talk to 3 alumni", to: "/connect" },
+];
+
+const UPCOMING = [
+  { title: "Career Fair", when: "Tomorrow, 2 PM", to: "/events" },
+  { title: "Alumni Networking Mixer", when: "May 2, 6 PM", to: "/events" },
+];
+
+const profileCompletion = 65;
+const savedMentors = 5;
+const savedJobs = 3;
+const newMessages = 2;
+
+function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="border-b border-border px-5 py-5 last:border-b-0">
+      <div className="mb-3 flex items-center justify-between">
+        <h3 className="text-[11px] font-bold uppercase tracking-[0.14em] text-muted">{title}</h3>
+        {aside}
+      </div>
+      {children}
+    </section>
+  );
+}
 
 export function EnhancedGoalsSidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
-  const [selectedGoals, setSelectedGoals] = useState<string[]>([]);
-  const [activeCategory, setActiveCategory] = useState<string>("Exploration");
+  const [done, setDone] = useState<string[]>(["find-mentors"]);
 
-  const goalsByCategory = {
-    Exploration: [
-      { id: "explore-industries", label: "Explore Industries" },
-      { id: "find-mentors", label: "Find Mentors" },
-      { id: "discover-careers", label: "Discover Career Paths" },
-    ],
-    Preparation: [
-      { id: "resume-review", label: "Resume Review" },
-      { id: "interview-prep", label: "Interview Prep" },
-      { id: "skill-translation", label: "Skill Translation" },
-    ],
-    Action: [
-      { id: "apply-roles", label: "Apply for Roles" },
-      { id: "network-alums", label: "Network with Alums" },
-      { id: "build-community", label: "Build Community" },
-    ],
-    Mentorship: [
-      { id: "give-back", label: "Give Back to Athletes" },
-      { id: "share-expertise", label: "Share Industry Expertise" },
-    ],
-  };
-
-  const toggleGoal = (goalId: string) => {
-    setSelectedGoals(prev =>
-      prev.includes(goalId) ? prev.filter(g => g !== goalId) : [...prev, goalId]
-    );
-  };
-
-  const profileCompletion = 65;
-  const savedJobs = 3;
-  const savedMentors = 5;
-  const newMessages = 2;
+  const toggle = (id: string) =>
+    setDone((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
 
   return (
-    <div
-      className={`relative bg-card border-r border-border text-foreground transition-all duration-300 flex flex-col ${
-        isCollapsed ? "w-16" : "w-72"
+    <aside
+      className={`relative flex shrink-0 flex-col border-r border-border bg-card text-foreground transition-[width] duration-200 ${
+        isCollapsed ? "w-14" : "w-64"
       }`}
     >
-      <div className="flex-1 overflow-y-auto p-4">
-        {!isCollapsed ? (
-          <>
-            {/* Profile Completion */}
-            <div className="mb-6 pb-6 border-b border-border">
-              <h3 className="text-foreground font-semibold text-sm mb-2">Profile Completion</h3>
-              <Progress value={profileCompletion} className="h-2 mb-1" />
-              <p className="text-xs text-muted">{profileCompletion}% Complete</p>
+      {isCollapsed ? (
+        <div className="flex flex-col items-center gap-5 pt-16 text-muted">
+          <Link to="/onboarding" title="Profile" aria-label="Profile" className="hover:text-foreground">
+            <Target className="h-4 w-4" />
+          </Link>
+          <Link to="/connect" title="Saved" aria-label="Saved" className="hover:text-foreground">
+            <Bookmark className="h-4 w-4" />
+          </Link>
+          <Link to="/inbox" title="Inbox" aria-label="Inbox" className="relative hover:text-foreground">
+            <Bell className="h-4 w-4" />
+            {newMessages > 0 && <span className="absolute -right-1 -top-1 h-2 w-2 bg-primary" />}
+          </Link>
+          <Link to="/events" title="Upcoming" aria-label="Upcoming" className="hover:text-foreground">
+            <Calendar className="h-4 w-4" />
+          </Link>
+        </div>
+      ) : (
+        <div className="flex-1 overflow-y-auto">
+          <Section title="Profile" aside={<span className="text-xs text-muted">{profileCompletion}%</span>}>
+            <div className="h-1 w-full bg-border">
+              <div className="h-full bg-primary" style={{ width: `${profileCompletion}%` }} />
             </div>
+            <Link to="/onboarding" className="mt-3 block text-xs font-medium text-primary hover:underline">
+              Finish your profile
+            </Link>
+          </Section>
 
-            {/* Goal Status */}
-            <div className="mb-6 pb-6 border-b border-border">
-              <h3 className="text-foreground font-semibold text-sm mb-3">My Goals</h3>
-
-              {/* Category Tabs */}
-              <div className="flex flex-wrap gap-1 mb-3">
-                {Object.keys(goalsByCategory).map((category) => (
-                  <button
-                    key={category}
-                    onClick={() => setActiveCategory(category)}
-                    className={`text-xs px-2 py-1 rounded transition-colors ${
-                      activeCategory === category
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-card-raised text-muted hover:text-foreground"
-                    }`}
-                  >
-                    {category}
-                  </button>
-                ))}
-              </div>
-
-              {/* Goals List */}
-              <div className="space-y-1.5">
-                {goalsByCategory[activeCategory as keyof typeof goalsByCategory].map((goal) => {
-                  const isSelected = selectedGoals.includes(goal.id);
-                  return (
+          <Section title="My goals" aside={<span className="text-xs text-muted">{done.length}/{GOALS.length}</span>}>
+            <ul className="space-y-1">
+              {GOALS.map((goal) => {
+                const checked = done.includes(goal.id);
+                return (
+                  <li key={goal.id} className="flex items-center gap-3 py-1.5">
                     <button
-                      key={goal.id}
-                      onClick={() => toggleGoal(goal.id)}
-                      className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-sm transition-colors ${
-                        isSelected
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-card-raised text-foreground hover:border-primary"
+                      type="button"
+                      onClick={() => toggle(goal.id)}
+                      aria-label={checked ? `Mark "${goal.label}" not done` : `Mark "${goal.label}" done`}
+                      aria-pressed={checked}
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center border ${
+                        checked ? "border-primary bg-primary text-primary-foreground" : "border-muted"
                       }`}
                     >
-                      <div className={`w-1.5 h-1.5 rounded-full ${isSelected ? "bg-primary-foreground" : "bg-muted"}`} />
-                      <span className="text-xs">{goal.label}</span>
+                      {checked && <Check className="h-3 w-3" />}
                     </button>
-                  );
-                })}
-              </div>
-            </div>
+                    <Link
+                      to={goal.to}
+                      className={`text-sm hover:text-primary hover:underline ${checked ? "text-muted line-through" : "text-foreground"}`}
+                    >
+                      {goal.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </Section>
 
-            {/* Quick Access */}
-            <div className="mb-6 pb-6 border-b border-border">
-              <h3 className="text-foreground font-semibold text-sm mb-3">Quick Access</h3>
-              <div className="space-y-2">
-                <button className="w-full flex items-center justify-between px-3 py-2 bg-card-raised hover:border-primary rounded-lg border border-transparent transition-colors">
-                  <div className="flex items-center gap-2">
-                    <Bookmark className="h-4 w-4 text-primary" />
-                    <span className="text-sm text-foreground">Saved Jobs</span>
-                  </div>
-                  <span className="text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded-full">{savedJobs}</span>
-                </button>
-                <button className="w-full flex items-center justify-between px-3 py-2 bg-card-raised hover:border-primary rounded-lg border border-transparent transition-colors">
-                  <div className="flex items-center gap-2">
-                    <Users className="h-4 w-4 text-primary" />
-                    <span className="text-sm text-foreground">Saved Mentors</span>
-                  </div>
-                  <span className="text-xs bg-primary text-primary-foreground px-2 py-0.5 rounded-full">{savedMentors}</span>
-                </button>
-              </div>
-            </div>
+          <Section title="Saved">
+            <ul className="text-sm">
+              <li>
+                <Link to="/connect" className="flex items-center justify-between py-1.5 hover:text-primary">
+                  <span>Mentors</span>
+                  <span className="text-muted">{savedMentors}</span>
+                </Link>
+              </li>
+              <li>
+                <Link to="/career" className="flex items-center justify-between py-1.5 hover:text-primary">
+                  <span>Jobs</span>
+                  <span className="text-muted">{savedJobs}</span>
+                </Link>
+              </li>
+            </ul>
+          </Section>
 
-            {/* Notifications */}
-            <div className="mb-6 pb-6 border-b border-border">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-foreground font-semibold text-sm">Notifications</h3>
-                {newMessages > 0 && (
-                  <span className="text-xs bg-destructive text-destructive-foreground px-2 py-0.5 rounded-full">{newMessages}</span>
-                )}
-              </div>
-              <div className="space-y-2">
-                <div className="p-2 bg-card-raised rounded-lg">
-                  <div className="flex items-start gap-2">
-                    <MessageSquare className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-xs text-foreground">New message from Sarah J.</p>
-                      <p className="text-xs text-muted">2m ago</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
+          <Section title="Inbox">
+            <Link to="/inbox" className="flex items-center justify-between py-1.5 text-sm hover:text-primary">
+              <span>{newMessages} unread messages</span>
+              <ChevronRight className="h-4 w-4 text-muted" />
+            </Link>
+          </Section>
 
-            {/* Community */}
-            <div>
-              <h3 className="text-foreground font-semibold text-sm mb-3">Community</h3>
-              <div className="space-y-2 mb-3">
-                <div className="p-2 bg-card-raised rounded-lg">
-                  <div className="flex items-start gap-2 mb-1">
-                    <Calendar className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-xs text-foreground font-medium">Career Fair</p>
-                      <p className="text-xs text-muted">Tomorrow, 2 PM</p>
-                    </div>
-                  </div>
-                </div>
-                <div className="p-2 bg-card-raised rounded-lg">
-                  <div className="flex items-start gap-2 mb-1">
-                    <Calendar className="h-3.5 w-3.5 text-primary mt-0.5 flex-shrink-0" />
-                    <div>
-                      <p className="text-xs text-foreground font-medium">Networking Mixer</p>
-                      <p className="text-xs text-muted">May 2, 6 PM</p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-              <Button size="sm" className="w-full text-xs">
-                Quick Post
-              </Button>
-            </div>
-          </>
-        ) : (
-          <div className="space-y-4">
-            <button className="w-full p-2 bg-card-raised rounded-lg" title="Profile Completion">
-              <Target className="h-4 w-4 text-primary mx-auto" />
-            </button>
-            <button className="w-full p-2 bg-card-raised rounded-lg" title="Saved">
-              <Bookmark className="h-4 w-4 text-primary mx-auto" />
-            </button>
-            <button className="w-full p-2 bg-card-raised rounded-lg relative" title="Notifications">
-              <Bell className="h-4 w-4 text-primary mx-auto" />
-              {newMessages > 0 && (
-                <span className="absolute top-1 right-1 w-2 h-2 bg-destructive rounded-full" />
-              )}
-            </button>
-            <button className="w-full p-2 bg-card-raised rounded-lg" title="Community">
-              <Calendar className="h-4 w-4 text-primary mx-auto" />
-            </button>
-          </div>
-        )}
-      </div>
+          <Section title="Coming up">
+            <ul className="space-y-3">
+              {UPCOMING.map((event) => (
+                <li key={event.title}>
+                  <Link to={event.to} className="block border-l-2 border-primary pl-3 hover:border-foreground">
+                    <p className="text-sm font-medium">{event.title}</p>
+                    <p className="text-xs text-muted">{event.when}</p>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+            <Link to="/events" className="mt-4 block text-xs font-medium text-primary hover:underline">
+              All events
+            </Link>
+          </Section>
+        </div>
+      )}
 
       <button
+        type="button"
         onClick={() => setIsCollapsed(!isCollapsed)}
-        className="absolute -right-3 top-8 bg-card-raised border border-border rounded-full p-1 text-muted hover:text-foreground hover:border-primary transition-colors z-10"
+        aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        className="absolute -right-3 top-6 z-10 border border-border bg-card p-1 text-muted transition-colors hover:text-foreground"
       >
-        {isCollapsed ? (
-          <ChevronRight className="h-4 w-4" />
-        ) : (
-          <ChevronLeft className="h-4 w-4" />
-        )}
+        {isCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
       </button>
-    </div>
+    </aside>
   );
 }

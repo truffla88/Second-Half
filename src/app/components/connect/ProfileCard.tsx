@@ -1,31 +1,11 @@
-import type { LucideIcon } from "lucide-react";
-import {
-  BookOpen, Briefcase, Check, GraduationCap, Heart, MapPin, MessageCircle, Sparkles, Target, Trophy, Zap,
-} from "lucide-react";
-import { Badge } from "../ui/badge";
+import { useState } from "react";
+import { Check, Heart } from "lucide-react";
 import { Button } from "../ui/button";
-import { Card, CardContent } from "../ui/card";
+import { ProfileDialog, RoleBadge } from "./ProfileDialog";
+import { isMentorProfile } from "../cards/liveCards";
 import type { UserProfile, ViewMode } from "./types";
 
-const MAX_EXPERTISE_SHOWN = 4;
-
-// Full class strings (not built from parts) so Tailwind can find them.
-const THEMES = {
-  mentors: {
-    card: "hover:border-primary hover:shadow-primary/10",
-    photo: "from-primary to-primary/60",
-    badge: "bg-primary/15 text-primary",
-    icon: "text-primary",
-    buttonVariant: "default",
-  },
-  peers: {
-    card: "hover:border-peer hover:shadow-peer/10",
-    photo: "from-peer to-peer/60",
-    badge: "bg-peer/15 text-peer",
-    icon: "text-peer",
-    buttonVariant: "peer",
-  },
-} as const;
+const MAX_EXPERTISE_SHOWN = 3;
 
 interface ProfileCardProps {
   profile: UserProfile;
@@ -37,131 +17,83 @@ interface ProfileCardProps {
   onSave: (id: string) => void;
 }
 
-/** Photocard-style profile used for both mentors and peers on the Connect page. */
+/** Compact profile row for the Connect page: photo bar on the left, details on the right. */
 export function ProfileCard({
   profile, variant, isConnected, isSaved, showMatchScore = false, onConnect, onSave,
 }: ProfileCardProps) {
-  const theme = THEMES[variant];
+  const [viewing, setViewing] = useState(false);
   const isMentor = variant === "mentors";
-
-  const details: { icon: LucideIcon; value?: string }[] = isMentor
-    ? [
-        { icon: Briefcase, value: profile.sector },
-        { icon: Trophy, value: profile.sport },
-        { icon: GraduationCap, value: profile.university },
-        { icon: MapPin, value: profile.location },
-      ]
-    : [
-        { icon: BookOpen, value: profile.major },
-        { icon: Trophy, value: profile.sport },
-        { icon: GraduationCap, value: profile.university },
-        { icon: Target, value: profile.currentActivity },
-      ];
-
+  const meta = (isMentor
+    ? [profile.company && `Works at ${profile.company}`, profile.sector, profile.sport, profile.university]
+    : [profile.major, profile.sport, profile.university]
+  ).filter(Boolean);
+  const quote = isMentor ? profile.whyConnect : profile.workingOn;
   const expertise = profile.expertise ?? [];
 
   return (
-    <Card className={`bg-card border-border transition-all duration-200 hover:shadow-lg overflow-hidden ${theme.card}`}>
-      <CardContent className="p-0">
-        <div className="flex flex-col md:flex-row">
-          {/* Photo */}
-          <div className={`relative md:w-48 h-64 md:h-auto bg-gradient-to-br flex-shrink-0 ${theme.photo}`}>
-            {profile.photo ? (
-              <img src={profile.photo} alt={profile.name} className="absolute inset-0 h-full w-full object-cover" />
-            ) : (
-              <div className="absolute inset-0 flex items-center justify-center">
-                <span className="text-primary-foreground text-6xl font-bold">{profile.name.charAt(0)}</span>
-              </div>
-            )}
-            {showMatchScore && !!profile.matchScore && profile.matchScore > 0 && (
-              <div className="absolute top-3 right-3">
-                <Badge variant="outline" className="border-primary text-primary bg-card/90">
-                  <Sparkles className="w-3 h-3 mr-1" />
-                  {profile.matchScore}% match
-                </Badge>
-              </div>
-            )}
-            {isSaved && (
-              <div className="absolute top-3 left-3">
-                <Heart className="w-6 h-6 text-primary fill-current drop-shadow-lg" />
-              </div>
-            )}
-          </div>
-
-          {/* Info */}
-          <div className="flex-1 p-6">
-            <div className="mb-3">
-              <h3 className="text-xl font-bold text-foreground mb-1">{profile.name}</h3>
-              <Badge variant="secondary" className={theme.badge}>{profile.userType}</Badge>
-            </div>
-
-            {isMentor && profile.whyConnect && (
-              <div className="mb-4 p-3 bg-primary/10 border border-primary/30 rounded-lg">
-                <p className="text-sm text-primary italic">"{profile.whyConnect}"</p>
-              </div>
-            )}
-            {isMentor && profile.bio && <p className="text-muted mb-4 text-sm">{profile.bio}</p>}
-
-            {!isMentor && profile.workingOn && (
-              <div className="mb-4 p-3 bg-peer/10 border border-peer/30 rounded-lg">
-                <p className="text-xs text-peer font-semibold mb-1">What I'm working on:</p>
-                <p className="text-sm text-peer">"{profile.workingOn}"</p>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
-              {details.filter((d) => d.value).map(({ icon: Icon, value }, i) => (
-                <div key={i} className="flex items-center gap-2 text-muted">
-                  <Icon className={`w-4 h-4 ${theme.icon}`} />
-                  <span className="text-sm">{value}</span>
-                </div>
-              ))}
-            </div>
-
-            {isMentor && expertise.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-4">
-                {expertise.slice(0, MAX_EXPERTISE_SHOWN).map((skill) => (
-                  <Badge key={skill} variant="outline" className="border-border text-muted text-xs">{skill}</Badge>
-                ))}
-                {expertise.length > MAX_EXPERTISE_SHOWN && (
-                  <Badge variant="outline" className="border-border text-muted text-xs">
-                    +{expertise.length - MAX_EXPERTISE_SHOWN} more
-                  </Badge>
-                )}
-              </div>
-            )}
-
-            <div className="flex gap-3 flex-wrap">
-              {isConnected ? (
-                <>
-                  <Button size="sm" variant="success" disabled>
-                    <Check className="w-4 h-4 mr-2" />
-                    Connected
-                  </Button>
-                  <Button size="sm" variant={theme.buttonVariant}>
-                    <MessageCircle className="w-4 h-4 mr-2" />
-                    Message
-                  </Button>
-                </>
-              ) : (
-                <Button size="sm" variant={theme.buttonVariant} onClick={() => onConnect(profile.id)}>
-                  <Zap className="w-4 h-4 mr-2" />
-                  Connect
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="outline"
-                className={`border-border hover:bg-card-raised ${isSaved ? "text-primary border-primary" : "text-muted"}`}
-                onClick={() => onSave(profile.id)}
-              >
-                <Heart className={`w-4 h-4 mr-2 ${isSaved ? "fill-current" : ""}`} />
-                {isSaved ? "Saved" : "Save"}
-              </Button>
-            </div>
-          </div>
+    <article className="flex overflow-hidden border border-border bg-card transition-colors hover:border-primary">
+      {/* Photo bar */}
+      <div className="relative flex w-28 shrink-0 items-center justify-center self-stretch bg-card-raised px-3 sm:w-32">
+        <div className="aspect-square w-full overflow-hidden bg-card">
+          {profile.photo ? (
+            <img src={profile.photo} alt={profile.name} className="h-full w-full object-cover object-center" />
+          ) : (
+            <span className="flex h-full w-full items-center justify-center text-4xl font-bold text-muted">
+              {profile.name.charAt(0)}
+            </span>
+          )}
         </div>
-      </CardContent>
-    </Card>
+        <span className={`absolute inset-y-0 right-0 w-1 ${isMentorProfile(profile) ? "bg-amber-400" : "bg-sky-300"}`} />
+      </div>
+
+      <div className="min-w-0 flex-1 px-4 py-3">
+        <div className="flex flex-wrap items-baseline gap-x-3">
+          <h3 className="text-base font-semibold text-foreground">{profile.name}</h3>
+          <RoleBadge profile={profile} />
+          {showMatchScore && !!profile.matchScore && (
+            <span className="ml-auto text-sm font-semibold text-primary">{profile.matchScore}% match</span>
+          )}
+        </div>
+        {meta.length > 0 && <p className="mt-0.5 text-sm text-muted">{meta.join(" · ")}</p>}
+        {showMatchScore && !!profile.reasons?.length && (
+          <p className="mt-1.5 text-sm text-foreground">
+            <span className="font-semibold text-primary">Recommended because </span>
+            {profile.reasons.join(", ")}.
+          </p>
+        )}
+        {quote ? (
+          <p className="mt-1.5 line-clamp-2 text-sm text-foreground/90">"{quote}"</p>
+        ) : (
+          profile.bio && <p className="mt-1.5 line-clamp-2 text-sm text-muted">{profile.bio}</p>
+        )}
+        {isMentor && expertise.length > 0 && (
+          <p className="mt-1.5 text-xs text-muted">
+            Can help with {expertise.slice(0, MAX_EXPERTISE_SHOWN).join(", ")}
+            {expertise.length > MAX_EXPERTISE_SHOWN && ` and ${expertise.length - MAX_EXPERTISE_SHOWN} more`}
+          </p>
+        )}
+
+        <div className="mt-3 flex items-center gap-2">
+          {isConnected ? (
+            <Button size="sm" variant="outline" disabled>
+              <Check className="mr-1.5 h-4 w-4" /> Requested
+            </Button>
+          ) : (
+            <Button size="sm" onClick={() => onConnect(profile.id)}>Connect</Button>
+          )}
+          <Button size="sm" variant="outline" onClick={() => setViewing(true)}>View profile</Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            className={isSaved ? "text-primary" : "text-muted"}
+            onClick={() => onSave(profile.id)}
+          >
+            <Heart className={`mr-1.5 h-4 w-4 ${isSaved ? "fill-current" : ""}`} />
+            {isSaved ? "Saved" : "Save"}
+          </Button>
+        </div>
+      </div>
+      <ProfileDialog profile={profile} open={viewing} onOpenChange={setViewing} isConnected={isConnected} onConnect={(id) => { setViewing(false); onConnect(id); }} />
+    </article>
   );
 }

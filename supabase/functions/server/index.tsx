@@ -263,42 +263,9 @@ app.get("/make-server-6f9abc70/suggestions", async (c) => {
       }
     });
 
-    // Score profiles based on matching criteria
-    const scoredProfiles = eligibleProfiles.map(profile => {
-      let score = 0;
-
-      // Same sport = +3 points
-      if (currentUserProfile.sport && profile.sport === currentUserProfile.sport) {
-        score += 3;
-      }
-
-      // Same major = +2 points
-      if (currentUserProfile.major && profile.major === currentUserProfile.major) {
-        score += 2;
-      }
-
-      // Same university = +2 points
-      if (currentUserProfile.university && profile.university === currentUserProfile.university) {
-        score += 2;
-      }
-
-      // Matching expertise = +1 point per match
-      if (currentUserProfile.expertise && profile.expertise) {
-        const matchingExpertise = currentUserProfile.expertise.filter(e => 
-          profile.expertise.includes(e)
-        );
-        score += matchingExpertise.length;
-      }
-
-      return { ...profile, matchScore: score };
-    });
-
-    // Sort by score and return top 5
-    const suggestions = scoredProfiles
-      .sort((a, b) => b.matchScore - a.matchScore)
-      .slice(0, 5);
-
-    return c.json({ suggestions: suggestions.map(publicProfile) });
+    // Scoring happens in the app (src/app/components/connect/scoreMatch.ts) so there is one set of
+    // rules. Here we only return the real profiles this member could be matched with.
+    return c.json({ suggestions: eligibleProfiles.map(publicProfile) });
   } catch (error) {
     console.log(`Suggestions error: ${error}`);
     return c.json({ error: 'Server error fetching suggestions' }, 500);

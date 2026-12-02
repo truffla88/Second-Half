@@ -1,13 +1,11 @@
 // Turns real Second Half profiles (from the backend) into player cards and mentor matches.
 import type { UserProfile } from "../connect/types";
+import { rankMatches } from "../connect/scoreMatch";
 import type { MentorMatch } from "./matching";
 import type { CardStat, PlayerCardData } from "./sampleCards";
 
-/** Must match MENTOR_TYPES in supabase/functions/server/index.tsx. */
-const MENTOR_TYPES = ["Alumnus/a", "Faculty/Staff", "Employer", "Sector Ambassador"];
-
-/** Most points /suggestions can give: sport 3 + major 2 + university 2, plus 1 per shared expertise. */
-const STRONG_MATCH_POINTS = 7;
+/** Must match MENTOR_TYPES in supabase/functions/server/index.tsx ("Alumni mentor" is only used by the sample profiles). */
+const MENTOR_TYPES = ["Alumnus/a", "Alumni mentor", "Faculty/Staff", "Employer", "Sector Ambassador"];
 
 export const isMentorProfile = (profile: UserProfile) => MENTOR_TYPES.includes(profile.userType);
 
@@ -43,6 +41,8 @@ export function profileToCard(profile: UserProfile): PlayerCardData {
     id: profile.id,
     role: mentor ? "mentor" : "athlete",
     name: profile.name || "Second Half member",
+    photo: profile.photo,
+    company: mentor ? profile.company : undefined,
     profession: mentor
       ? profile.sector || profile.userType
       : profile.major ? `${profile.major} student` : "Student-athlete",
@@ -62,22 +62,11 @@ export function profileToCard(profile: UserProfile): PlayerCardData {
   };
 }
 
-/** Builds match cards (with reasons) from the backend's /suggestions, which are already ranked. */
+/** Builds match cards (with reasons) by scoring the real profiles from /suggestions against the member's own. */
 export function suggestionsToMatches(me: UserProfile, suggestions: UserProfile[]): MentorMatch[] {
-  return suggestions.map((other) => {
-    const reasons: string[] = [];
-    if (me.sport && other.sport === me.sport) reasons.push(`Also played ${me.sport.toLowerCase()}`);
-    if (me.major && other.major === me.major) reasons.push(`Same major: ${me.major}`);
-    if (me.university && other.university === me.university) reasons.push(`Also from ${me.university}`);
-    const shared = (me.expertise ?? []).filter((e) => other.expertise?.includes(e));
-    if (shared.length) reasons.push(`Can talk about ${shared.join(", ").toLowerCase()}`);
-    if (!reasons.length && other.sector) reasons.push(`Works in ${other.sector}`);
-
-    const points = other.matchScore ?? 0;
-    return {
-      mentor: profileToCard(other),
-      score: Math.min(100, Math.round((points / STRONG_MATCH_POINTS) * 100)),
-      reasons,
-    };
-  });
+  return rankMatches(me, suggestions, 3).map((other) => ({
+    mentor: profileToCard(other),
+    score: other.matchScore,
+    reasons: other.reasons.map((r) => r.charAt(0).toUpperCase() + r.slice(1)),
+  }));
 }

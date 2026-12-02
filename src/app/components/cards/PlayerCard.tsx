@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Clock, RotateCcw, Star, Trophy } from "lucide-react";
+import { ArrowRight, Clock, RotateCcw } from "lucide-react";
 import type { CardRole, PlayerCardData } from "./sampleCards";
 
 // Full class strings so Tailwind can find them.
 const THEMES: Record<CardRole, {
-  frame: string; panel: string; accent: string; badge: string; chip: string; label: string; tier: string;
+  frame: string; panel: string; accent: string; badge: string; chip: string; label: string;
 }> = {
   mentor: {
     frame: "bg-gradient-to-br from-amber-200 via-yellow-500 to-amber-700",
@@ -13,7 +13,6 @@ const THEMES: Record<CardRole, {
     badge: "bg-amber-400 text-[#0b1a33]",
     chip: "border-amber-400/50 text-amber-100",
     label: "Alumni Mentor",
-    tier: "Veteran",
   },
   athlete: {
     frame: "bg-gradient-to-br from-sky-200 via-blue-500 to-blue-900",
@@ -22,7 +21,6 @@ const THEMES: Record<CardRole, {
     badge: "bg-sky-300 text-[#0b1a33]",
     chip: "border-sky-300/50 text-sky-100",
     label: "Student-Athlete",
-    tier: "Rookie",
   },
 };
 
@@ -69,7 +67,7 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
   return (
     <CardShell role={card.role}>
       {/* Photo area */}
-      <div className={`relative h-[50%] overflow-hidden ${theme.panel}`}>
+      <div className={`relative h-[60%] overflow-hidden ${theme.panel}`}>
         <div className={`absolute inset-0 ${STRIPES}`} />
         <span className="absolute -right-3 -bottom-8 text-[150px] leading-none font-black italic text-white/10 select-none">
           {card.number}
@@ -82,16 +80,12 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
         />
         {/* Keeps the badges and name plate readable over a photo */}
         {card.photo && (
-          <div className="absolute inset-0 bg-gradient-to-b from-[#0b1a33]/60 via-transparent to-[#0b1a33]/70" />
+          <div className="absolute inset-0 bg-gradient-to-b from-[#0b1a33]/45 via-transparent to-transparent" />
         )}
         <div className="absolute top-2 left-2 right-2 flex items-start justify-between">
           <div className="flex flex-col items-start gap-1">
             <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest ${theme.badge}`}>
               {theme.label}
-            </span>
-            <span className={`flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider ${theme.accent}`}>
-              {card.role === "mentor" ? <Star className="h-3 w-3 fill-current" /> : <Trophy className="h-3 w-3" />}
-              {theme.tier}
             </span>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/70 bg-[#0b1a33]/70 text-sm font-black">
@@ -108,7 +102,9 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
           </p>
         </div>
       </div>
-      <p className="mt-1.5 truncate px-3 text-[11px] font-bold text-white">{card.profession}</p>
+      <p className="mt-1.5 truncate px-3 text-[11px] font-bold text-white">
+        {card.company ? `${card.profession} at ${card.company}` : card.profession}
+      </p>
       <p className="truncate px-3 text-[10px] font-semibold text-white/70">
         {[card.sport, card.position, card.classYear].filter(Boolean).join(" · ")}
       </p>
@@ -121,17 +117,6 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
             <p className="text-[11px] leading-tight font-extrabold">{stat.value}</p>
           </div>
         ))}
-      </div>
-
-      {/* What they can help with / want help with */}
-      <div className="mx-3 mt-2">
-        <p className={`text-[9px] font-bold uppercase tracking-widest ${theme.accent}`}>{card.tagsLabel}</p>
-        {/* One row only: chips that don't fit are hidden so they never hit the footer. */}
-        <div className="mt-1 flex max-h-[22px] flex-wrap gap-1 overflow-hidden">
-          {card.tags.map((tag) => (
-            <span key={tag} className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${theme.chip}`}>{tag}</span>
-          ))}
-        </div>
       </div>
 
       {/* Footer */}
