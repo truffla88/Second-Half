@@ -10,6 +10,15 @@ export interface UserProfile {
   sector?: string;
   /** Where a mentor works, e.g. "Deloitte" */
   company?: string;
+  /** A mentor's preferred meeting length in minutes. Defaults to 15. */
+  meetingMinutes?: number;
+  /** A mentor's current job title, e.g. "Product manager" */
+  jobTitle?: string;
+  linkedinUrl?: string;
+  /** Year a former student-athlete graduated, e.g. "2019" */
+  graduationYear?: string;
+  /** Work history from onboarding or a LinkedIn import */
+  experiences?: WorkExperience[];
   expertise?: string[];
   location?: string;
   bio?: string;
@@ -77,3 +86,28 @@ export const PEER_GOAL_OPTIONS = [
   "Same Major",
   "Internship Search",
 ];
+
+/** What a mentor can pick on the last onboarding step. Includes the Connect page's expertise filters. */
+export const MENTOR_TOPICS = [
+  ...EXPERTISE_OPTIONS,
+  "Resumes",
+  "Internships",
+  "Networking",
+  "Interview Prep",
+  "Grad School",
+];
+
+/** Meetings start at 15 minutes. Either side can adjust. */
+export const DEFAULT_MEETING_MINUTES = 15;
+export const MEETING_OPTIONS = [10, 15, 20, 30, 45, 60];
+
+export interface WorkExperience {
+  id: string;
+  title: string;
+  employmentType: string;
+  company: string;
+  /** A job they still have */
+  current?: boolean;
+  startedOn?: string;
+  endedOn?: string;
+}

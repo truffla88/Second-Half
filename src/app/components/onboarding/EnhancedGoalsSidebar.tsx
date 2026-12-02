@@ -1,6 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import { Bell, Bookmark, Calendar, ChevronLeft, ChevronRight, Check, Target } from "lucide-react";
+import { apiRequest, getSession } from "/utils/api";
+import { SAVED_EVENT, getSavedJobs, getSavedSamples } from "../savedStore";
+import { isMentorProfile } from "../cards/liveCards";
+import { SAMPLE_PROFILES } from "../connect/sampleProfiles";
+import type { UserProfile } from "../connect/types";
 
 const GOALS = [
   { id: "find-mentors", label: "Find a mentor", to: "/connect" },
@@ -15,8 +20,6 @@ const UPCOMING = [
 ];
 
 const profileCompletion = 65;
-const savedMentors = 5;
-const savedJobs = 3;
 const newMessages = 2;
 
 function Section({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
@@ -34,6 +37,31 @@ function Section({ title, aside, children }: { title: string; aside?: ReactNode;
 export function EnhancedGoalsSidebar() {
   const [isCollapsed, setIsCollapsed] = useState(false);
   const [done, setDone] = useState<string[]>(["find-mentors"]);
+  const [savedMentors, setSavedMentors] = useState(0);
+  const [savedJobs, setSavedJobs] = useState(0);
+
+  // Real saved members come from the server, sample mentors and jobs from this browser.
+  const loadCounts = useCallback(async () => {
+    setSavedJobs(getSavedJobs().length);
+    const sampleMentors = SAMPLE_PROFILES.filter((p) => getSavedSamples().includes(p.id) && isMentorProfile(p)).length;
+    let realMentors = 0;
+    try {
+      const session = await getSession();
+      if (session) {
+        const res = await apiRequest("/saved", { token: session.access_token });
+        if (res.ok) realMentors = ((await res.json()).saved as UserProfile[] ?? []).filter(isMentorProfile).length;
+      }
+    } catch (error) {
+      console.error("Error loading saved count:", error);
+    }
+    setSavedMentors(realMentors + sampleMentors);
+  }, []);
+
+  useEffect(() => {
+    loadCounts();
+    window.addEventListener(SAVED_EVENT, loadCounts);
+    return () => window.removeEventListener(SAVED_EVENT, loadCounts);
+  }, [loadCounts]);
 
   const toggle = (id: string) =>
     setDone((prev) => (prev.includes(id) ? prev.filter((g) => g !== id) : [...prev, id]));
@@ -49,7 +77,7 @@ export function EnhancedGoalsSidebar() {
           <Link to="/onboarding" title="Profile" aria-label="Profile" className="hover:text-foreground">
             <Target className="h-4 w-4" />
           </Link>
-          <Link to="/connect" title="Saved" aria-label="Saved" className="hover:text-foreground">
+          <Link to="/connect?saved=1" title="Saved" aria-label="Saved" className="hover:text-foreground">
             <Bookmark className="h-4 w-4" />
           </Link>
           <Link to="/inbox" title="Inbox" aria-label="Inbox" className="relative hover:text-foreground">
@@ -103,13 +131,13 @@ export function EnhancedGoalsSidebar() {
           <Section title="Saved">
             <ul className="text-sm">
               <li>
-                <Link to="/connect" className="flex items-center justify-between py-1.5 hover:text-primary">
+                <Link to="/connect?saved=1" className="flex items-center justify-between py-1.5 hover:text-primary">
                   <span>Mentors</span>
                   <span className="text-muted">{savedMentors}</span>
                 </Link>
               </li>
               <li>
-                <Link to="/career" className="flex items-center justify-between py-1.5 hover:text-primary">
+                <Link to="/career?saved=1" className="flex items-center justify-between py-1.5 hover:text-primary">
                   <span>Jobs</span>
                   <span className="text-muted">{savedJobs}</span>
                 </Link>

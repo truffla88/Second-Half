@@ -85,7 +85,7 @@ export function PlayerCardFront({ card }: { card: PlayerCardData }) {
         <div className="absolute top-2 left-2 right-2 flex items-start justify-between">
           <div className="flex flex-col items-start gap-1">
             <span className={`rounded px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-widest ${theme.badge}`}>
-              {theme.label}
+              {card.tagLabel ?? theme.label}
             </span>
           </div>
           <span className="flex h-9 w-9 items-center justify-center rounded-full border-2 border-white/70 bg-[#0b1a33]/70 text-sm font-black">

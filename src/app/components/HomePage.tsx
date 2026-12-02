@@ -20,6 +20,7 @@ export function HomePage() {
   const [me, setMe] = useState<UserProfile | null>(null);
   const [requested, setRequested] = useState<string[]>([]);
   const [connections, setConnections] = useState<UserProfile[]>([]);
+  const [mutualThisWeek, setMutualThisWeek] = useState(0);
   const [viewing, setViewing] = useState<UserProfile | null>(null);
   const [composeTo, setComposeTo] = useState<UserProfile | null>(null);
   const navigate = useNavigate();
@@ -62,6 +63,10 @@ export function HomePage() {
         const data = await connectionsResponse.json();
         setConnections(data.connections || []);
       }
+
+      // Mutual connections made this week drive the goal bar
+      const weeklyResponse = await apiRequest("/connections/weekly", { token: accessToken });
+      if (weeklyResponse.ok) setMutualThisWeek((await weeklyResponse.json()).count ?? 0);
     } catch (error) {
       console.error("Error loading data:", error);
     }
@@ -93,7 +98,7 @@ export function HomePage() {
   // Real members and sample people are scored the same way against your saved profile.
   const reachOut = rankMatches(me, [...suggestions, ...sampleCandidatesFor(me)], 3);
   const weeklyConnectionGoal = 5;
-  const connectionsThisWeek = connections.length; // This would ideally track weekly connections
+  const connectionsThisWeek = mutualThisWeek;
 
   return (
     <div className="min-h-screen bg-background py-8 px-4">
@@ -124,7 +129,7 @@ export function HomePage() {
                 </div>
               </div>
               <div className="text-right">
-                <div className="text-3xl font-bold text-foreground">{Math.round((connectionsThisWeek / weeklyConnectionGoal) * 100)}%</div>
+                <div className="text-3xl font-bold text-foreground">{Math.min(100, Math.round((connectionsThisWeek / weeklyConnectionGoal) * 100))}%</div>
                 <div className="text-sm text-muted">of goal</div>
               </div>
             </div>

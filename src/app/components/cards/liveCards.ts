@@ -1,5 +1,5 @@
 // Turns real Second Half profiles (from the backend) into player cards and mentor matches.
-import type { UserProfile } from "../connect/types";
+import { CARD_LIMITS, type UserProfile } from "../connect/types";
 import { rankMatches } from "../connect/scoreMatch";
 import type { MentorMatch } from "./matching";
 import type { CardStat, PlayerCardData } from "./sampleCards";
@@ -7,7 +7,18 @@ import type { CardStat, PlayerCardData } from "./sampleCards";
 /** Must match MENTOR_TYPES in supabase/functions/server/index.tsx ("Alumni mentor" is only used by the sample profiles). */
 const MENTOR_TYPES = ["Alumnus/a", "Alumni mentor", "Faculty/Staff", "Employer", "Sector Ambassador"];
 
-export const isMentorProfile = (profile: UserProfile) => MENTOR_TYPES.includes(profile.userType);
+export const isMentorType = (userType: string) => MENTOR_TYPES.includes(userType);
+export const isMentorProfile = (profile: UserProfile) => isMentorType(profile.userType);
+
+/** The tag in the corner of a player card: "Alumni Mentor" for alumni, "Student-Athlete" for students, otherwise their own role. */
+export function roleLabel(profile: UserProfile) {
+  if (isMentorProfile(profile)) {
+    return ["Alumnus/a", "Alumni mentor"].includes(profile.userType) ? "Alumni Mentor" : profile.userType;
+  }
+  return !profile.userType || /student-athlete/i.test(profile.userType) ? "Student-Athlete" : profile.userType;
+}
+
+const clip = (text: string, max: number) => (text.length > max ? `${text.slice(0, max - 1)}…` : text);
 
 /** A steady jersey number (1-99) from the user's id, so it doesn't change between visits. */
 function jerseyNumber(id: string) {
@@ -43,18 +54,22 @@ export function profileToCard(profile: UserProfile): PlayerCardData {
     name: profile.name || "Second Half member",
     photo: profile.photo,
     company: mentor ? profile.company : undefined,
+    tagLabel: roleLabel(profile),
     profession: mentor
-      ? profile.sector || profile.userType
+      ? profile.jobTitle || profile.sector || profile.userType
       : profile.major ? `${profile.major} student` : "Student-athlete",
     number: custom.number || jerseyNumber(profile.id),
     sport: profile.sport ?? "Second Half",
     position: custom.position || profile.userType,
-    classYear: custom.classYear || profile.university || "",
+    classYear: custom.classYear || (mentor && profile.graduationYear ? `Class of ${profile.graduationYear}` : profile.university) || "",
     stats,
     quoteLabel: mentor ? "Why I mentor" : "What I'm working on",
-    quote: custom.quote || profile.whyConnect || profile.bio || profile.workingOn || "Ready for the second half.",
+    quote: clip(
+      custom.quote || profile.whyConnect || profile.bio || profile.workingOn || "Ready for the second half.",
+      CARD_LIMITS.quote,
+    ),
     tagsLabel: mentor ? "Ask me about" : "Looking for",
-    tags: customTags.length ? customTags : expertise.length ? expertise : ["Getting started"],
+    tags: customTags.length ? customTags : expertise.length ? expertise.slice(0, CARD_LIMITS.tags) : ["Getting started"],
     path: [profile.sport, profile.major, mentor ? profile.sector : profile.workingOn].filter(Boolean) as string[],
     bestTime: custom.bestTime || "Message on Second Half",
     footerNote: profile.university ?? "",

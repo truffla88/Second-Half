@@ -1,17 +1,9 @@
 import { Check } from "lucide-react";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { isMentorProfile, profileToCard } from "../cards/liveCards";
+import { isMentorProfile, profileToCard, roleLabel } from "../cards/liveCards";
 import { PlayerCard } from "../cards/PlayerCard";
 import type { UserProfile } from "./types";
-
-/** Same wording as the player card corner: "Alumni Mentor" or "Student-Athlete" (or the member's own role). */
-export function roleLabel(profile: UserProfile) {
-  if (isMentorProfile(profile)) {
-    return ["Alumnus/a", "Alumni mentor"].includes(profile.userType) ? "Alumni Mentor" : profile.userType;
-  }
-  return !profile.userType || /student-athlete/i.test(profile.userType) ? "Student-Athlete" : profile.userType;
-}
 
 /** The role tag, colored like the player card: yellow for mentors, blue for student-athletes. */
 export function RoleBadge({ profile, className = "" }: { profile: UserProfile; className?: string }) {

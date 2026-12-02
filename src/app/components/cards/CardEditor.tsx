@@ -5,7 +5,8 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
 import { Textarea } from "../ui/textarea";
-import { CARD_LIMITS, type CardDetails, type UserProfile } from "../connect/types";
+import { CARD_LIMITS, DEFAULT_MEETING_MINUTES, type CardDetails, type UserProfile } from "../connect/types";
+import { MinutePicker } from "../connect/MinutePicker";
 import { isMentorProfile, profileToCard } from "./liveCards";
 import { PlayerCardBack, PlayerCardFront } from "./PlayerCard";
 import { PhotoCropper } from "./PhotoCropper";
@@ -27,6 +28,7 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
   const [photoError, setPhotoError] = useState("");
   const [cropSrc, setCropSrc] = useState<string | null>(null);
   const [about, setAbout] = useState({ sport: "", major: "", university: "", location: "", company: "" });
+  const [minutes, setMinutes] = useState(DEFAULT_MEETING_MINUTES);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const mentor = isMentorProfile(me);
@@ -53,6 +55,7 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
       setTagsText((me.card?.tags ?? []).join(", "));
       setSide("front");
       setPhoto(me.photo);
+      setMinutes(me.meetingMinutes ?? DEFAULT_MEETING_MINUTES);
       setPhotoError("");
       setCropSrc(null);
       setAbout({
@@ -75,6 +78,7 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
       university: about.university.trim(),
       location: about.location.trim(),
       company: about.company.trim(),
+      ...(mentor ? { meetingMinutes: minutes } : {}),
     });
     setSaving(false);
     if (ok) setOpen(false);
@@ -199,6 +203,13 @@ export function CardEditor({ me, onSave }: CardEditorProps) {
               <Label htmlFor="card-bestTime" className="text-sm">Best time to talk</Label>
               <Input {...field("bestTime")} placeholder="Evenings, 15-min calls" />
             </div>
+
+            {mentor && (
+              <div className="space-y-1.5">
+                <Label className="text-sm">Preferred meeting length</Label>
+                <MinutePicker value={minutes} onChange={setMinutes} label="Preferred meeting length" />
+              </div>
+            )}
 
             <fieldset className="space-y-3 border-t border-border pt-4">
               <legend className="pr-2 text-sm font-semibold">Athletic &amp; academic details</legend>

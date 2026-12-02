@@ -8,7 +8,9 @@ import { Textarea } from "../ui/textarea";
 import { RoleBadge } from "./ProfileDialog";
 import { isSampleId } from "./sampleProfiles";
 import { suggestMessage } from "./suggestMessage";
-import type { UserProfile } from "./types";
+import { isMentorProfile } from "../cards/liveCards";
+import { MinutePicker } from "./MinutePicker";
+import { DEFAULT_MEETING_MINUTES, type UserProfile } from "./types";
 
 const MAX_LENGTH = 1000;
 
@@ -25,16 +27,24 @@ interface ConnectDialogProps {
 export function ConnectDialog({ me, target, onClose, onSent }: ConnectDialogProps) {
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [minutes, setMinutes] = useState(DEFAULT_MEETING_MINUTES);
+
+  // Students ask a mentor for a meeting. Everyone else just sends a message.
+  const requestsMeeting = !!target && isMentorProfile(target) && !(me && isMentorProfile(me));
 
   // Write a fresh suggestion each time someone new is picked.
   useEffect(() => {
-    if (target) setText(suggestMessage(me, target));
+    if (target) {
+      setText(suggestMessage(me, target));
+      setMinutes(target.meetingMinutes ?? DEFAULT_MEETING_MINUTES);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target?.id]);
 
   const send = async () => {
-    const message = text.trim();
-    if (!target || !message || sending) return;
+    const note = text.trim();
+    if (!target || !note || sending) return;
+    const message = requestsMeeting ? `${note}\n\nMeeting request: ${minutes} minutes` : note;
     setSending(true);
     try {
       const session = await getSession();
@@ -53,6 +63,7 @@ export function ConnectDialog({ me, target, onClose, onSent }: ConnectDialogProp
         body: {
           toUserId: target.id,
           text: message,
+          meetingMinutes: requestsMeeting ? minutes : undefined,
           // Sample people aren't real accounts, so tell the server who the conversation is with.
           recipient: sample
             ? {
@@ -103,6 +114,16 @@ export function ConnectDialog({ me, target, onClose, onSent }: ConnectDialogProp
           />
           <p className="text-xs text-muted">We wrote this from both your profiles. Edit it however you like, or just send it.</p>
         </div>
+
+        {requestsMeeting && (
+          <div className="space-y-2">
+            <span className="text-sm font-medium text-foreground">Request a meeting</span>
+            <MinutePicker value={minutes} onChange={setMinutes} label="Meeting length" />
+            <p className="text-xs text-muted">
+              {target?.name.split(" ")[0]} prefers {target?.meetingMinutes ?? DEFAULT_MEETING_MINUTES} minutes. Adjust it if you need more or less time.
+            </p>
+          </div>
+        )}
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>

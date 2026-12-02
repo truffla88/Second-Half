@@ -33,8 +33,8 @@ export function ProfileCard({
   return (
     <article className="flex overflow-hidden border border-border bg-card transition-colors hover:border-primary">
       {/* Photo bar */}
-      <div className="relative flex w-28 shrink-0 items-center justify-center self-stretch bg-card-raised px-3 sm:w-32">
-        <div className="aspect-square w-full overflow-hidden bg-card">
+      <div className="relative flex w-36 shrink-0 items-center justify-end self-stretch bg-card-raised py-3 pl-6 pr-5 sm:w-44 sm:pl-10">
+        <div className="aspect-square w-24 shrink-0 overflow-hidden bg-card sm:w-28">
           {profile.photo ? (
             <img src={profile.photo} alt={profile.name} className="h-full w-full object-cover object-center" />
           ) : (

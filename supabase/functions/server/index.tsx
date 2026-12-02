@@ -44,6 +44,48 @@ async function getRequestUser(c: any) {
 // Enable logger
 app.use('*', logger(console.log));
 
+/**
+ * Records that `userId` reached out to `peerId`. Connections are one-way lists, and each one is dated
+ * in `connectionDates:{userId}` so we can tell when two people became mutual.
+ */
+async function ensureConnection(userId: string, peerId: string) {
+  const connections: string[] = (await kv.get(`connections:${userId}`)) || [];
+  if (!connections.includes(peerId)) {
+    connections.push(peerId);
+    await kv.set(`connections:${userId}`, connections);
+  }
+  const dates: Record<string, string> = (await kv.get(`connectionDates:${userId}`)) || {};
+  if (!dates[peerId]) {
+    dates[peerId] = new Date().toISOString();
+    await kv.set(`connectionDates:${userId}`, dates);
+  }
+}
+
+const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+
+// Mutual connections made in the last 7 days: both people reached out (a reply counts), so one-sided requests don't.
+app.get("/make-server-6f9abc70/connections/weekly", async (c) => {
+  try {
+    const user = await getRequestUser(c);
+    if (!user?.id) return c.json({ error: 'Unauthorized' }, 401);
+
+    const mine: string[] = (await kv.get(`connections:${user.id}`)) || [];
+    const myDates: Record<string, string> = (await kv.get(`connectionDates:${user.id}`)) || {};
+    let count = 0;
+    for (const peerId of mine) {
+      const theirs: string[] = (await kv.get(`connections:${peerId}`)) || [];
+      if (!theirs.includes(user.id)) continue;
+      const theirDates: Record<string, string> = (await kv.get(`connectionDates:${peerId}`)) || {};
+      const became = Math.max(Date.parse(myDates[peerId] ?? '') || 0, Date.parse(theirDates[user.id] ?? '') || 0);
+      if (Date.now() - became < WEEK_MS) count++;
+    }
+    return c.json({ count });
+  } catch (error) {
+    console.log(`Weekly connections error: ${error}`);
+    return c.json({ error: 'Server error' }, 500);
+  }
+});
+
 // Enable CORS for all routes and methods
 app.use(
   "/*",
@@ -289,14 +331,7 @@ app.post("/make-server-6f9abc70/connect", async (c) => {
 
     const { targetUserId } = await c.req.json();
 
-    // Get current connections
-    const connections = await kv.get(`connections:${user.id}`) || [];
-    
-    // Add new connection if not already connected
-    if (!connections.includes(targetUserId)) {
-      connections.push(targetUserId);
-      await kv.set(`connections:${user.id}`, connections);
-    }
+    await ensureConnection(user.id, targetUserId);
 
     return c.json({ success: true });
   } catch (error) {
@@ -546,6 +581,107 @@ app.post("/make-server-6f9abc70/online-status", async (c) => {
   } catch (error) {
     console.log(`Update online status error: ${error}`);
     return c.json({ error: 'Server error updating online status' }, 500);
+  }
+});
+
+// ---- Messages ----
+// Each user has one `inbox:{id}` record: { [peerId]: { stub?, messages, unread } }.
+// A sent message is written to both people's inboxes. Sample people (ids starting
+// with "sample-") aren't accounts, so only the sender's side is stored, with a stub profile.
+
+const MAX_MESSAGE_LENGTH = 1000;
+
+// deno-lint-ignore no-explicit-any
+type Inbox = Record<string, { stub?: any; messages: any[]; unread: number }>;
+
+app.get("/make-server-6f9abc70/messages", async (c) => {
+  try {
+    const user = await getRequestUser(c);
+    if (!user?.id) return c.json({ error: 'Unauthorized' }, 401);
+
+    const inbox: Inbox = (await kv.get(`inbox:${user.id}`)) || {};
+    const conversations = [];
+    for (const [peerId, convo] of Object.entries(inbox)) {
+      const real = await kv.get(`profile:${peerId}`);
+      const peer = real ? publicProfile(real) : convo.stub ? { id: peerId, ...convo.stub } : null;
+      if (!peer || convo.messages.length === 0) continue;
+      conversations.push({ peer, messages: convo.messages, unread: convo.unread || 0 });
+    }
+    conversations.sort((a, b) =>
+      b.messages[b.messages.length - 1].at.localeCompare(a.messages[a.messages.length - 1].at));
+    return c.json({ conversations });
+  } catch (error) {
+    console.log(`Get messages error: ${error}`);
+    return c.json({ error: 'Server error fetching messages' }, 500);
+  }
+});
+
+app.post("/make-server-6f9abc70/messages", async (c) => {
+  try {
+    const user = await getRequestUser(c);
+    if (!user?.id) return c.json({ error: 'Unauthorized' }, 401);
+
+    const { toUserId, text, recipient, meetingMinutes } = await c.req.json();
+    const body = typeof text === 'string' ? text.trim() : '';
+    if (!toUserId || toUserId === user.id) return c.json({ error: 'Invalid recipient' }, 400);
+    if (!body || body.length > MAX_MESSAGE_LENGTH + 100) return c.json({ error: 'Invalid message' }, 400);
+
+    const sample = String(toUserId).startsWith('sample-');
+    const target = sample ? null : await kv.get(`profile:${toUserId}`);
+    if (!sample && !target) return c.json({ error: 'Recipient not found' }, 404);
+
+    const message = {
+      id: crypto.randomUUID(),
+      from: user.id,
+      to: toUserId,
+      text: body,
+      at: new Date().toISOString(),
+      ...(Number.isFinite(meetingMinutes) ? { meetingMinutes } : {}),
+    };
+
+    const mine: Inbox = (await kv.get(`inbox:${user.id}`)) || {};
+    const mineConvo = mine[toUserId] || { messages: [], unread: 0 };
+    mineConvo.messages.push(message);
+    if (sample && recipient) {
+      const { name, userType, photo, sport, sector, company } = recipient;
+      mineConvo.stub = { name, userType, photo, sport, sector, company };
+    }
+    mine[toUserId] = mineConvo;
+    await kv.set(`inbox:${user.id}`, mine);
+
+    if (!sample) {
+      // Writing back to someone counts as reaching out, so a reply makes the connection mutual.
+      await ensureConnection(user.id, toUserId);
+      const theirs: Inbox = (await kv.get(`inbox:${toUserId}`)) || {};
+      const theirConvo = theirs[user.id] || { messages: [], unread: 0 };
+      theirConvo.messages.push(message);
+      theirConvo.unread = (theirConvo.unread || 0) + 1;
+      theirs[user.id] = theirConvo;
+      await kv.set(`inbox:${toUserId}`, theirs);
+    }
+
+    return c.json({ success: true, message });
+  } catch (error) {
+    console.log(`Send message error: ${error}`);
+    return c.json({ error: 'Server error sending message' }, 500);
+  }
+});
+
+app.post("/make-server-6f9abc70/messages/read", async (c) => {
+  try {
+    const user = await getRequestUser(c);
+    if (!user?.id) return c.json({ error: 'Unauthorized' }, 401);
+
+    const { withUserId } = await c.req.json();
+    const inbox: Inbox = (await kv.get(`inbox:${user.id}`)) || {};
+    if (inbox[withUserId] && inbox[withUserId].unread) {
+      inbox[withUserId].unread = 0;
+      await kv.set(`inbox:${user.id}`, inbox);
+    }
+    return c.json({ success: true });
+  } catch (error) {
+    console.log(`Mark read error: ${error}`);
+    return c.json({ error: 'Server error' }, 500);
   }
 });
 

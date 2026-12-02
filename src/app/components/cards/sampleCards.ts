@@ -19,6 +19,8 @@ export interface PlayerCardData {
   profession: string;
   /** Where a mentor works */
   company?: string;
+  /** Corner tag. Defaults to the role's label ("Alumni Mentor" / "Student-Athlete"). */
+  tagLabel?: string;
   number: string;
   sport: string;
   position: string;

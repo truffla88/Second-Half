@@ -1,10 +1,23 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "./ui/card";
 import { Button } from "./ui/button";
 import { Badge } from "./ui/badge";
-import { Briefcase, MapPin, Building, Users, TrendingUp, ExternalLink } from "lucide-react";
-import { Link } from "react-router";
+import { Briefcase, MapPin, Building, Users, TrendingUp, ExternalLink, Heart } from "lucide-react";
+import { Link, useSearchParams } from "react-router";
+import { useState } from "react";
+import { toast } from "sonner";
+import { getSavedJobs, toggleSavedJob } from "./savedStore";
 
 export function Career() {
+  const [savedJobIds, setSavedJobIds] = useState<string[]>(getSavedJobs);
+  const [params, setParams] = useSearchParams();
+  const onlySaved = params.get("saved") === "1";
+
+  const saveJob = (id: number) => {
+    const saved = toggleSavedJob(String(id));
+    setSavedJobIds(getSavedJobs());
+    toast.success(saved ? "Job saved" : "Removed from saved jobs");
+  };
+
   // Mock job data with connection opportunities
   const jobs = [
     {
@@ -35,6 +48,8 @@ export function Career() {
       description: "Drive partnerships and sponsorships in the sports industry.",
     },
   ];
+
+  const shownJobs = onlySaved ? jobs.filter((j) => savedJobIds.includes(String(j.id))) : jobs;
 
   return (
     <div className="min-h-screen bg-background py-8 px-4">
@@ -78,9 +93,22 @@ export function Career() {
 
         {/* Job Listings */}
         <div className="space-y-4">
-          <h2 className="text-2xl font-bold text-foreground mb-4">Available Positions</h2>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold text-foreground mb-4">{onlySaved ? "Saved jobs" : "Available Positions"}</h2>
+            <div className="flex gap-2 mb-4">
+              <Button size="sm" variant={onlySaved ? "outline" : "default"} onClick={() => setParams({})}>
+                All jobs
+              </Button>
+              <Button size="sm" variant={onlySaved ? "default" : "outline"} onClick={() => setParams({ saved: "1" })}>
+                Saved ({savedJobIds.length})
+              </Button>
+            </div>
+          </div>
+          {shownJobs.length === 0 && (
+            <p className="text-muted">No saved jobs yet. Tap Save Job on a listing to keep it here.</p>
+          )}
           
-          {jobs.map((job) => (
+          {shownJobs.map((job) => (
             <Card key={job.id} className="bg-card border-border hover:border-primary transition-colors">
               <CardContent className="p-6">
                 <div className="flex flex-col md:flex-row justify-between gap-6">
@@ -130,8 +158,14 @@ export function Career() {
                           Talk to Alumni
                         </Button>
                       </Link>
-                      <Button variant="outline" className="border-border text-foreground/80 hover:bg-card-raised">
-                        Save Job
+                      <Button
+                        variant="outline"
+                        onClick={() => saveJob(job.id)}
+                        aria-pressed={savedJobIds.includes(String(job.id))}
+                        className={`border-border hover:bg-card-raised ${savedJobIds.includes(String(job.id)) ? "text-primary" : "text-foreground/80"}`}
+                      >
+                        <Heart className={`w-4 h-4 mr-2 ${savedJobIds.includes(String(job.id)) ? "fill-current" : ""}`} />
+                        {savedJobIds.includes(String(job.id)) ? "Saved" : "Save Job"}
                       </Button>
                     </div>
                   </div>

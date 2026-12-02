@@ -1,6 +1,7 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation } from "react-router";
 import {
-  Bell, CheckCircle2, MessageCircle, Search, Target, TrendingUp, UserCheck, Users,
+  Bell, CheckCircle2, Heart, MessageCircle, Search, Target, TrendingUp, UserCheck, Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { apiRequest, getSession } from "/utils/api";
@@ -14,6 +15,8 @@ import { ProfileCard } from "./connect/ProfileCard";
 import { ConnectDialog } from "./connect/ConnectDialog";
 import { SAMPLE_PROFILES, filterSampleProfiles, isSampleId, sampleCandidatesFor } from "./connect/sampleProfiles";
 import { rankMatches } from "./connect/scoreMatch";
+import { getSavedSamples, notifySaved, toggleSavedSample } from "./savedStore";
+import { isMentorProfile } from "./cards/liveCards";
 import {
   EXPERTISE_OPTIONS, PEER_GOAL_OPTIONS, SPORT_OPTIONS,
   type Circle, type Notification, type UserProfile, type ViewMode,
@@ -35,6 +38,9 @@ export function Connect() {
   const [userCircles, setUserCircles] = useState<string[]>([]);
   const [me, setMe] = useState<UserProfile | null>(null);
   const [composeTo, setComposeTo] = useState<UserProfile | null>(null);
+  const [savedReal, setSavedReal] = useState<UserProfile[]>([]);
+  const savedRef = useRef<HTMLElement>(null);
+  const { search } = useLocation();
 
   // ---- Loading data -------------------------------------------------------
 
@@ -47,6 +53,13 @@ export function Connect() {
     if (!loading) performSearch();
   }, [loading, searchTerm, filterSport, filterExpertise, viewMode]);
 
+  // The sidebar's "Saved" link brings people straight to their saved list.
+  useEffect(() => {
+    if (!loading && new URLSearchParams(search).get("saved") === "1") {
+      savedRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
+  }, [loading, search]);
+
   const loadAll = async () => {
     try {
       const session = await getSession();
@@ -56,7 +69,11 @@ export function Connect() {
       await Promise.all([
         loadInto(token, `/profile/${session.user.id}`, (d) => setMe(d.profile ?? null)),
         loadInto(token, "/suggestions", (d) => setSuggestions(d.suggestions || [])),
-        loadInto(token, "/saved", (d) => setSavedUsers(d.saved.map((u: UserProfile) => u.id))),
+        loadInto(token, "/saved", (d) => {
+          const real: UserProfile[] = d.saved || [];
+          setSavedReal(real);
+          setSavedUsers([...real.map((u) => u.id), ...getSavedSamples()]);
+        }),
         loadInto(token, "/connections", (d) => setConnectedUsers(d.connections.map((u: UserProfile) => u.id))),
         loadInto(token, "/notifications", (d) => setNotifications(d.notifications || [])),
         loadCircles(token),
@@ -116,9 +133,9 @@ export function Connect() {
 
   const handleSave = async (targetUserId: string) => {
     if (isSampleId(targetUserId)) {
-      const wasSaved = savedUsers.includes(targetUserId);
-      setSavedUsers((prev) => (wasSaved ? prev.filter((id) => id !== targetUserId) : [...prev, targetUserId]));
-      toast.success(wasSaved ? "Removed from saved" : "Saved for later!");
+      const nowSaved = toggleSavedSample(targetUserId);
+      setSavedUsers((prev) => (nowSaved ? [...prev, targetUserId] : prev.filter((id) => id !== targetUserId)));
+      toast.success(nowSaved ? "Saved for later!" : "Removed from saved");
       return;
     }
     try {
@@ -140,6 +157,7 @@ export function Connect() {
           setSavedUsers((prev) => prev.filter((id) => id !== targetUserId));
           toast.success("Removed from saved");
         }
+        notifySaved();
       }
     } catch (error) {
       console.error("Error saving:", error);
@@ -201,6 +219,11 @@ export function Connect() {
   // Score real members and sample people the same way, against the profile saved in Supabase.
   const topSuggestions = isMentors ? rankMatches(me, [...suggestions, ...sampleCandidatesFor(me)], 3) : [];
 
+  // Everyone the member saved, from every list we know about.
+  const known = new Map<string, UserProfile>();
+  for (const p of [...SAMPLE_PROFILES, ...suggestions, ...searchResults, ...savedReal]) known.set(p.id, p);
+  const savedProfiles = savedUsers.map((id) => known.get(id)).filter((p): p is UserProfile => !!p);
+
   return (
     <div className="min-h-screen bg-background py-8 px-4">
       <div className="max-w-7xl mx-auto space-y-8">
@@ -254,6 +277,31 @@ export function Connect() {
             </Tabs>
           </CardContent>
         </Card>
+
+        {/* Saved */}
+        {savedProfiles.length > 0 && (
+          <section ref={savedRef} className="space-y-4 scroll-mt-6">
+            <SectionHeader
+              icon={<Heart className="w-6 h-6 text-primary" />}
+              iconBg="bg-primary/15"
+              title="Saved"
+              subtitle={`${savedProfiles.length} saved for later`}
+            />
+            <div className="space-y-3">
+              {savedProfiles.map((p) => (
+                <ProfileCard
+                  key={p.id}
+                  profile={p}
+                  variant={isMentorProfile(p) ? "mentors" : "peers"}
+                  isConnected={connectedUsers.includes(p.id)}
+                  isSaved
+                  onConnect={startConnect}
+                  onSave={handleSave}
+                />
+              ))}
+            </div>
+          </section>
+        )}
 
         {/* Top recommendations (mentors) */}
         {isMentors && topSuggestions.length > 0 && (

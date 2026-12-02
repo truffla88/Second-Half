@@ -3,8 +3,10 @@ import { useNavigate } from "react-router";
 import { toast } from "sonner";
 import { OnboardingAbout } from "./OnboardingAbout";
 import { OnboardingUserType } from "./OnboardingUserType";
-import { OnboardingExperience } from "./OnboardingExperience";
+import { OnboardingExperience, type ExperienceData } from "./OnboardingExperience";
 import { OnboardingAdditionalInfo } from "./OnboardingAdditionalInfo";
+import { OnboardingMentorInfo } from "./OnboardingMentorInfo";
+import { isMentorType } from "../cards/liveCards";
 import { supabase } from "/utils/supabase/client";
 import { apiRequest } from "/utils/api";
 import secondHalfLogo from "../../../imports/second-half-logo-1.png";
@@ -27,6 +29,14 @@ export function OnboardingFlow() {
     handleNext();
   };
 
+  /** Alumni and other mentors get the mentor version of the last step. */
+  const mentor = isMentorType(profileData.userType ?? "");
+
+  const handleExperience = (data: ExperienceData) => {
+    setProfileData({ ...profileData, ...data });
+    handleNext();
+  };
+
   const handleComplete = async (finalData: any) => {
     try {
       const { data: { session } } = await supabase.auth.getSession();
@@ -36,6 +46,10 @@ export function OnboardingFlow() {
       const completeProfile = {
         ...profileData,
         ...finalData,
+        // Blank fields on the last step shouldn't wipe what an earlier step collected (LinkedIn link, current job).
+        linkedinUrl: finalData.linkedinUrl || profileData.linkedinUrl,
+        jobTitle: finalData.jobTitle || profileData.jobTitle,
+        company: finalData.company || profileData.company,
         name: session.user.user_metadata?.name,
         email: session.user.email,
       };
@@ -87,7 +101,7 @@ export function OnboardingFlow() {
                 <span className="text-xs text-muted">About</span>
                 <span className="text-xs text-muted">Role</span>
                 <span className="text-xs text-muted">Experience</span>
-                <span className="text-xs text-muted">Info</span>
+                <span className="text-xs text-muted">{mentor ? "Mentoring" : "Info"}</span>
               </div>
             </div>
           </div>
@@ -98,8 +112,16 @@ export function OnboardingFlow() {
       <div className="flex-1">
         {currentPage === 0 && <OnboardingAbout onNext={handleNext} onBack={handleBack} />}
         {currentPage === 1 && <OnboardingUserType onNext={handleUserTypeSelection} onBack={handleBack} />}
-        {currentPage === 2 && <OnboardingExperience onNext={handleNext} onBack={handleBack} />}
-        {currentPage === 3 && <OnboardingAdditionalInfo onComplete={handleComplete} onBack={handleBack} />}
+        {currentPage === 2 && <OnboardingExperience mentor={mentor} onNext={handleExperience} onBack={handleBack} />}
+        {currentPage === 3 && mentor && (
+          <OnboardingMentorInfo
+            userType={profileData.userType}
+            initial={{ jobTitle: profileData.jobTitle, company: profileData.company, linkedinUrl: profileData.linkedinUrl }}
+            onComplete={handleComplete}
+            onBack={handleBack}
+          />
+        )}
+        {currentPage === 3 && !mentor && <OnboardingAdditionalInfo onComplete={handleComplete} onBack={handleBack} />}
       </div>
     </div>
   );
